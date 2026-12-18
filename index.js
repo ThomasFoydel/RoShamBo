@@ -1,5 +1,4 @@
 require('dotenv').config()
-const path = require('path')
 const cors = require('cors')
 const express = require('express')
 const jwt = require('jsonwebtoken')
@@ -11,7 +10,13 @@ const apiRoutes = require('./routes')
 const app = express()
 const auth = require('./middleware/auth')
 
-app.use(cors())
+const allowedOrigins = [process.env.CLIENT_URL]
+
+if (process.env.NODE_ENV !== 'production') {
+  allowedOrigins.push('http://localhost:3000', 'http://127.0.0.1:3000')
+}
+
+app.use(cors({ origin: allowedOrigins }))
 app.use(express.urlencoded({ extended: true }))
 app.use(express.json())
 
@@ -34,7 +39,12 @@ mongoose
   })
   .then(() => {
     const expressServer = app.listen(process.env.PORT || 8000)
-    const io = socketio(expressServer)
+    const io = socketio(expressServer, {
+      cors: {
+        origin: allowedOrigins,
+        methods: ['GET', 'POST'],
+      },
+    })
     app.set('socketio', io)
 
     app.use('/api', apiRoutes)
@@ -373,12 +383,6 @@ mongoose
       })
     })
 
-    if (process.env.NODE_ENV === 'production') {
-      app.use(express.static('client/build'))
-      app.get('*', (_, res) =>
-        res.sendFile(path.resolve(__dirname, 'client', 'build', 'index.html'))
-      )
-    }
   })
   .catch((err) => console.error('database connection error: ', err))
 

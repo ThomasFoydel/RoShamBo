@@ -11,12 +11,10 @@
     "client": "npm start --prefix client",
     "server-install": "npm install",
     "install-all": "npm i -D concurrently; concurrently \"npm run server-install\" \"npm run client-install\"",
-    "dev": "concurrently \"npm run server\" \"npm run client\"",
-    "heroku-postbuild": "NPM_CONFIG_PRODUCTION=false npm install --prefix client && npm run build --prefix client"
+    "dev": "concurrently \"npm run server\" \"npm run client\""
   },
   "engines": {
-    "node": "18.13.0",
-    "npm": "8.19.3"
+    "node": "22.x"
   },
   "license": "MIT",
   "dependencies": {

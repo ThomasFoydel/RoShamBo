@@ -1,4 +1,5 @@
 import axios from 'axios'
+
 import io from 'socket.io-client'
 import 'react-toastify/dist/ReactToastify.css'
 import { ThemeProvider } from '@emotion/react'
@@ -27,6 +28,12 @@ import { isDev } from 'utils/utils'
 import Home from 'pages/Home/Home'
 import theme from 'theme/Theme'
 import './global.css'
+
+const API_URL =
+  process.env.REACT_APP_API_URL ||
+  (process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:8000' : '')
+
+axios.defaults.baseURL = API_URL
 
 const styles = (theme) => ({
   link: {
@@ -82,9 +89,11 @@ const App = () => {
 
   useEffect(() => {
     if (token) {
-      const urlBase = isDev() ? 'http://127.0.0.1:8000/' : ''
-      const ENDPOINT = `${urlBase}?token=${token}`
-      socketRef.current = io(ENDPOINT, { transports: ['websocket', 'polling', 'flashsocket'] })
+      const ENDPOINT = API_URL || window.location.origin
+      socketRef.current = io(ENDPOINT, {
+        transports: ['websocket', 'polling'],
+        query: { token },
+      })
       setSocketLoaded(true)
 
       socketRef.current.on('friendrequest-accepted', (user) => {
