@@ -236,9 +236,14 @@ const Profile = () => {
   const requestFriend = () => {
     axios
       .post('/api/user/friendships/', { id }, { headers: { 'x-auth-token': auth.token } })
-      .then(({ data: { newFriendRequest } }) => {
-        setFriendship(newFriendRequest)
-        toast.success('Friend request sent')
+      .then(({ data }) => {
+        setFriendship(data.newFriendRequest || data.friendship)
+        if (data.newFriend) {
+          updateState({ type: 'ADD_FRIEND', payload: data.newFriend })
+          toast.success('Friend request accepted')
+        } else {
+          toast.success('Friend request sent')
+        }
       })
       .catch(({ response }) => toast.error(response?.data?.message))
   }

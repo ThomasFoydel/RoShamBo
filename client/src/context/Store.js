@@ -14,12 +14,12 @@ export function reducer(state, action) {
       localStorage.setItem('remember', !!remember)
       return {
         ...state,
-        friendRequests,
+        friendRequests: friendRequests || [],
         auth: { token },
         isLoggedIn: true,
         authModal: false,
         messages: user.messages,
-        user: { ...user, id: user._id },
+        user: { ...user, id: user._id, friends: user.friends || [] },
       }
 
     case 'LOGOUT':
@@ -29,6 +29,7 @@ export function reducer(state, action) {
       return {
         ...state,
         isLoggedIn: false,
+        friendRequests: [],
         auth: { token: null },
         user: { name: '', displayEmail: '' },
       }
@@ -61,9 +62,9 @@ export function reducer(state, action) {
         ...state,
         user: {
           ...state.user,
-          friends: state.user.friends.some((friend) => friend._id === payload._id)
-            ? state.user.friends
-            : [...state.user.friends, payload],
+          friends: (state.user.friends || []).some((friend) => friend._id === payload._id)
+            ? (state.user.friends || [])
+            : [...(state.user.friends || []), payload],
         },
       }
 
@@ -72,14 +73,14 @@ export function reducer(state, action) {
         ...state,
         user: {
           ...state.user,
-          friends: state.user.friends.filter((friend) => friend._id !== payload),
+          friends: (state.user.friends || []).filter((friend) => friend._id !== payload),
         },
       }
 
     case 'ADD_FRIEND_REQUEST':
       return {
         ...state,
-        friendRequests: state.friendRequests.some((request) => request._id === payload._id)
+        friendRequests: (state.friendRequests || []).some((request) => request._id === payload._id)
           ? state.friendRequests
           : [...state.friendRequests, payload],
       }
@@ -87,11 +88,11 @@ export function reducer(state, action) {
     case 'REMOVE_FRIEND_REQUEST':
       return {
         ...state,
-        friendRequests: state.friendRequests.filter((request) => request._id !== payload._id),
+        friendRequests: (state.friendRequests || []).filter((request) => request._id !== payload._id),
       }
 
     default:
-      console.error(\`REDUCER ERROR. TYPE: \${type}, PAYLOAD:\${payload}\`)
+      console.error(`REDUCER ERROR. TYPE: ${type}, PAYLOAD:${payload}`)
       return { ...state }
   }
 }
