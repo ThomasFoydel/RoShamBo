@@ -25,13 +25,25 @@ router.post('/', auth, async (req, res) => {
 
     const existingFriendship = await API.friendship.findByUsers(senderId, receiverId)
     if (existingFriendship?.status === 'pending') {
-      await API.friendship.accept(friendship._id)
-      const newFriendId = existingFriendship.participants.find((p) => p._id !== userId)._id
-      const newFriendSocket = users[newFriendId]
-      if (newFriendSocket) {
-        io.to(newFriendSocket).emit('friendrequest-accepted', user)
+      if (existingFriendship.receiver.toString() !== sender) {
+        return res.status(409).send({ status: 'error', message: 'Friend request already sent' })
       }
-      return res.status(200).send({ status: 'success', message: 'Friend request accepted' })
+
+      const acceptedFriendship = await API.friendship.accept(existingFriendship._id)
+
+      const originalSenderId = existingFriendship.sender.toString()
+      const originalSenderSocket = users[originalSenderId]
+
+      if (originalSenderSocket) {
+        io.to(originalSenderSocket).emit('friendrequest-accepted', user)
+      }
+
+      return res.status(200).send({
+        status: 'success',
+        message: 'Friend request accepted',
+        newFriend: await API.user.findById(originalSenderId),
+        friendship: acceptedFriendship,
+      })
     }
     if (existingFriendship?.status === 'accepted') {
       return res.status(404).send({ status: 'error', message: 'Already friends' })
@@ -67,7 +79,7 @@ router.put('/', auth, async (req, res) => {
 
     if (accept) {
       const { users } = require('../..')
-      const newFriendId = friendrequest.participants.find((p) => p._id !== userId)._id
+      const newFriendId = friendrequest.sender._id.toString()
       const newFriendSocket = users[newFriendId]
       if (newFriendSocket) {
         const io = req.app.get('socketio')

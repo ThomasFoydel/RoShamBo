@@ -7,18 +7,19 @@ export { CTX }
 export function reducer(state, action) {
   const { payload, type } = action
   const { user, token, profilePic, message, update, remember, friendRequests } = payload || {}
+
   switch (type) {
     case 'LOGIN':
       localStorage.setItem('roshambo-token', token)
       localStorage.setItem('remember', !!remember)
       return {
         ...state,
-        friendRequests,
+        friendRequests: friendRequests || [],
         auth: { token },
         isLoggedIn: true,
         authModal: false,
         messages: user.messages,
-        user: { ...user, id: user._id },
+        user: { ...user, id: user._id, friends: user.friends || [] },
       }
 
     case 'LOGOUT':
@@ -28,6 +29,7 @@ export function reducer(state, action) {
       return {
         ...state,
         isLoggedIn: false,
+        friendRequests: [],
         auth: { token: null },
         user: { name: '', displayEmail: '' },
       }
@@ -44,36 +46,49 @@ export function reducer(state, action) {
     case 'UPDATE_USER_INFO':
       return { ...state, user: { ...state.user, ...update } }
 
-    case 'NEW_MESSAGE':
+    case 'NEW_MESSAGE': {
       const copy = { ...state.messages }
       const other = message.participants.find((p) => p !== state.user.id)
       const thread = copy[other]
       const updatedThread = thread ? [...thread, message] : [message]
-      const updatedMessages = { ...copy, [other]: updatedThread }
-      return { ...state, messages: updatedMessages }
+      return { ...state, messages: { ...copy, [other]: updatedThread } }
+    }
 
     case 'CURRENT_THREAD':
       return { ...state, currentThread: payload }
 
     case 'ADD_FRIEND':
-      return { ...state, user: { ...state.user, friends: [...state.user.friends, payload] } }
+      return {
+        ...state,
+        user: {
+          ...state.user,
+          friends: (state.user.friends || []).some((friend) => friend._id === payload._id)
+            ? (state.user.friends || [])
+            : [...(state.user.friends || []), payload],
+        },
+      }
 
     case 'REMOVE_FRIEND':
       return {
         ...state,
-        user: { ...state.user, friends: state.user.friends.filter((f) => f._id !== payload) },
+        user: {
+          ...state.user,
+          friends: (state.user.friends || []).filter((friend) => friend._id !== payload),
+        },
       }
 
     case 'ADD_FRIEND_REQUEST':
       return {
         ...state,
-        friendRequests: [...state.friendRequests, payload],
+        friendRequests: (state.friendRequests || []).some((request) => request._id === payload._id)
+          ? state.friendRequests
+          : [...state.friendRequests, payload],
       }
 
     case 'REMOVE_FRIEND_REQUEST':
       return {
         ...state,
-        friendRequests: state.friendRequests.filter((fr) => fr._id !== payload._id),
+        friendRequests: (state.friendRequests || []).filter((request) => request._id !== payload._id),
       }
 
     default:
