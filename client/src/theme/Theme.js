@@ -1,20 +1,40 @@
 import { createTheme } from '@mui/material/styles'
 
 const blue = '#0078FE'
-// const magenta = '#CC0AC3';
 const magenta = '#cc0a6d'
 
 export default createTheme({
   palette: {
     common: {
-      blue: `${blue}`,
-      magenta: `${magenta}`,
+      blue,
+      magenta,
     },
     primary: {
-      main: `${blue}`,
+      main: blue,
     },
     secondary: {
-      main: `${magenta}`,
+      main: magenta,
+    },
+  },
+  components: {
+    MuiPaginationItem: {
+      styleOverrides: {
+        root: {
+          fontFamily: 'Arial, sans-serif',
+          color: '#222',
+          backgroundColor: '#eee',
+          '&.Mui-selected': {
+            color: '#fff',
+            backgroundColor: blue,
+          },
+          '&.Mui-selected:hover': {
+            backgroundColor: '#005fc9',
+          },
+          '&:hover': {
+            backgroundColor: '#ccc',
+          },
+        },
+      },
     },
   },
   typography: {
@@ -30,7 +50,6 @@ export default createTheme({
       color: 'white',
     },
   },
-
   healthbarContainer: {
     background: '#db3030',
     position: 'relative',

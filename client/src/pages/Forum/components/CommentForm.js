@@ -1,85 +1,114 @@
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import React, { useState } from 'react'
-import { Stack, Input, Button } from '@mui/material'
+import { Box, TextField, Button, Typography } from '@mui/material'
+import { Send } from '@mui/icons-material'
 import useClasses from 'customHooks/useClasses'
 
 const styles = (theme) => ({
   form: {
-    ...theme.centerHorizontal,
-    width: '80%',
+    width: '100%',
+    marginTop: '1.5rem',
+    padding: '1.25rem',
+    borderRadius: '8px',
+    background: '#ddd',
   },
   input: {
-    padding: '1em',
-    marginRight: '1em',
-    [theme.breakpoints.down('sm')]: {
-      padding: '.6em',
-      marginRight: '.6em',
+    background: '#fff',
+    borderRadius: '6px',
+    '& .MuiOutlinedInput-root': {
+      alignItems: 'flex-start',
     },
   },
+  footer: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '1rem',
+    marginTop: '.75rem',
+    [theme.breakpoints.down('sm')]: {
+      alignItems: 'stretch',
+      flexDirection: 'column',
+    },
+  },
+  counter: {
+    color: theme.palette.text.secondary,
+  },
   button: {
-    color: 'white',
-    padding: '1em',
-    marginLeft: '1em',
+    color: '#fff',
+    padding: '.65rem 1.25rem',
     backgroundColor: theme.palette.primary.main,
     '&:hover': {
       backgroundColor: theme.palette.primary.dark,
     },
-    [theme.breakpoints.down('sm')]: {
-      padding: '.6em',
-      marginRight: '.6em',
-    },
   },
 })
 
-const CommentForm = ({ props: { postId, setPosts, token } }) => {
+const CommentForm = ({ props: { postId, setComments, token } }) => {
   const [commentInput, setCommentInput] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const classes = useClasses(styles)
 
-  const makeComment = (e) => {
+  const makeComment = async (e) => {
     e.preventDefault()
-    if (commentInput.length > 0 && commentInput.length <= 100) {
-      axios
-        .post(
-          '/api/forum/comments',
-          { content: commentInput, postId },
-          { headers: { 'x-auth-token': token } }
-        )
-        .then(({ data }) => {
-          setPosts((posts) => {
-            const copy = [...posts]
-            const post = copy.find((p) => p._id === data.post._id)
-            Object.assign(post, data.post)
-            return copy
-          })
-          setCommentInput('')
-        })
-        .catch(({ response }) => toast.error(response?.data?.message))
+
+    const content = commentInput.trim()
+
+    if (!content || content.length > 100 || submitting) return
+
+    setSubmitting(true)
+
+    try {
+      const { data } = await axios.post(
+        '/api/forum/comments',
+        { content, postId },
+        { headers: { 'x-auth-token': token } }
+      )
+
+      setComments((comments) => [...comments, data.comment])
+      setCommentInput('')
+    } catch ({ response }) {
+      toast.error(response?.data?.message || 'Unable to add comment')
+    } finally {
+      setSubmitting(false)
     }
   }
 
-  const handleChange = ({ target: { value } }) => setCommentInput(value)
-
   return (
-    <form onSubmit={makeComment}>
-      <Stack
-        direction="row"
-        justifyContent="center"
-        alignItems="center"
-        className={classes.form}
-        wrap="nowrap"
-      >
-        <Input
-          className={classes.input}
-          onChange={handleChange}
-          value={commentInput}
-          placeholder="comment"
-        />
-        <Button className={classes.button} type="submit" background="primary">
-          submit
+    <Box component="form" onSubmit={makeComment} className={classes.form}>
+      <Typography variant="h6" gutterBottom>
+        Add a comment
+      </Typography>
+
+      <TextField
+        className={classes.input}
+        fullWidth
+        multiline
+        minRows={2}
+        maxRows={5}
+        placeholder="Write something..."
+        value={commentInput}
+        onChange={({ target: { value } }) => setCommentInput(value.slice(0, 100))}
+        inputProps={{ maxLength: 100 }}
+        size="small"
+      />
+
+      <Box className={classes.footer}>
+        <Typography variant="caption" className={classes.counter}>
+          {commentInput.length}/100 characters
+        </Typography>
+
+        <Button
+          className={classes.button}
+          type="submit"
+          variant="contained"
+          startIcon={<Send />}
+          disabled={!commentInput.trim() || submitting}
+        >
+          Post comment
         </Button>
-      </Stack>
-    </form>
+      </Box>
+    </Box>
   )
 }
 

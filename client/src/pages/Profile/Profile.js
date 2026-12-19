@@ -2,7 +2,7 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import { Link, useParams } from 'react-router-dom'
 import React, { useState, useEffect, useContext } from 'react'
-import { Avatar, Card, Typography, Button } from '@mui/material'
+import { Avatar, Card, Typography, Button, Pagination } from '@mui/material'
 import { PersonAdd, PersonRemove, SportsKabaddi } from '@mui/icons-material'
 import loadingblue from 'assets/images/loadingblue.gif'
 import useClasses from 'customHooks/useClasses'
@@ -136,6 +136,37 @@ const styles = (theme) => ({
       marginLeft: '.5rem',
     },
   },
+  topics: {
+    position: 'relative',
+    width: '90vw',
+    maxWidth: '900px',
+    margin: '2rem auto',
+    padding: '1.5rem',
+    background: '#ddd',
+    color: theme.palette.primary.dark,
+  },
+  topic: {
+    padding: '1rem',
+    margin: '1rem 0',
+    background: '#ffffff99',
+    overflowWrap: 'break-word',
+  },
+  topicLink: {
+    color: theme.palette.primary.dark,
+    textDecoration: 'none',
+    '&:hover': {
+      color: theme.palette.primary.main,
+    },
+  },
+  topicContent: {
+    marginTop: '.5rem',
+    whiteSpace: 'pre-wrap',
+  },
+  topicPagination: {
+    display: 'flex',
+    justifyContent: 'center',
+    marginTop: '1.5rem',
+  },
   requestButton: {
     top: '0.2rem',
     color: 'white',
@@ -189,6 +220,9 @@ const Profile = () => {
   const [loading, setLoading] = useState(false)
   const [userData, setUserData] = useState({})
   const [rank, setRank] = useState(null)
+  const [posts, setPosts] = useState([])
+  const [postsPage, setPostsPage] = useState(1)
+  const [postsPages, setPostsPages] = useState(1)
   const classes = useClasses(styles)
 
   const isCurrentUser = id === user.id
@@ -232,6 +266,25 @@ const Profile = () => {
       })
     return () => (subscribed = false)
   }, [user.id, id])
+
+  useEffect(() => {
+    let subscribed = true
+
+    axios
+      .get(`/api/user/profiles/${id}/posts?page=${postsPage}&limit=20`)
+      .then(({ data }) => {
+        if (!subscribed) return
+        setPosts(data.posts || [])
+        setPostsPages(data.pagination?.pages || 1)
+      })
+      .catch(({ response }) => {
+        if (subscribed) toast.error(response?.data?.message || 'Unable to load forum posts')
+      })
+
+    return () => {
+      subscribed = false
+    }
+  }, [id, postsPage])
 
   const requestFriend = () => {
     axios
@@ -319,6 +372,32 @@ const Profile = () => {
             </>
           )}
         </div>
+      </Card>
+
+      <Card className={classes.topics}>
+        <Typography variant="h5">Forum Topics</Typography>
+        {posts.length === 0 && (
+          <Typography>No forum topics yet.</Typography>
+        )}
+        {posts.map((post) => (
+          <Card className={classes.topic} key={post._id}>
+            <Typography variant="h6">
+              <Link to={`/forum/${post._id}`} className={classes.topicLink}>
+                {post.title}
+              </Link>
+            </Typography>
+          </Card>
+        ))}
+        {postsPages > 1 && (
+          <div className={classes.topicPagination}>
+            <Pagination
+              count={postsPages}
+              page={postsPage}
+              onChange={(_, value) => setPostsPage(value)}
+              color="primary"
+            />
+          </div>
+        )}
       </Card>
     </div>
   )

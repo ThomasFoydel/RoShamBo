@@ -22,6 +22,7 @@ import Profile from 'pages/Profile/Profile'
 import Battle from 'pages/Battle/Battle'
 import Auth from 'components/Auth/Auth'
 import Forum from 'pages/Forum/Forum'
+import Topic from 'pages/Forum/Topic'
 import HowTo from 'pages/HowTo/HowTo'
 import { CTX } from 'context/Store'
 import { isDev } from 'utils/utils'
@@ -180,6 +181,7 @@ const App = () => {
               />
               <Route exact path="/howto" element={<HowTo />} />
               <Route exact path="/forum" element={socketOrNotLoggedIn ? <Forum /> : <></>} />
+              <Route exact path="/forum/:postId" element={socketOrNotLoggedIn ? <Topic /> : <></>} />
             </Routes>
             <Auth />
           </div>

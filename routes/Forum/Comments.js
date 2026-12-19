@@ -12,15 +12,16 @@ router.post('/', auth, async (req, res) => {
     if (!user) {
       return res.status(404).send({ status: 'error', message: 'User not found' })
     }
-    const newComment = await API.comment.create(content, user._id, postId)
-    if (!newComment) {
-      return res.status(500).send({ status: 'error', message: 'Comment creation failed' })
-    }
-    const post = await API.post.addComment(postId, newComment._id)
+    const post = await API.post.findById(postId)
     if (!post) {
+      return res.status(404).send({ status: 'error', message: 'Post not found' })
+    }
+    const comment = await API.comment.create(content, user._id, postId)
+    if (!comment) {
       return res.status(500).send({ status: 'error', message: 'Comment creation failed' })
     }
-    return res.status(201).send({ status: 'success', message: 'Comment created', post })
+    await API.post.addComment(postId, comment._id)
+    return res.status(201).send({ status: 'success', message: 'Comment created', comment })
   } catch (err) {
     return res
       .status(500)
@@ -35,7 +36,7 @@ router.delete('/:commentId', auth, async (req, res) => {
   if (!foundComment) {
     return res.status(404).send({ status: 'error', message: 'Comment not found' })
   }
-  if (foundComment.author._id.toString() !== userId) {
+  if (foundComment.author.toString() !== userId) {
     return res.status(401).send({ status: 'error', message: 'Not authorized' })
   }
   const deletedComment = await API.comment.delete(commentId)
@@ -46,7 +47,11 @@ router.delete('/:commentId', auth, async (req, res) => {
   if (!updatedPost) {
     return res.status(500).send({ status: 'error', message: 'Post not found' })
   }
-  return res.status(200).send({ status: 'success', message: 'Comment deleted', updatedPost })
+  return res.status(200).send({
+    status: 'success',
+    message: 'Comment deleted',
+    commentId: deletedComment._id.toString(),
+  })
 })
 
 module.exports = router
