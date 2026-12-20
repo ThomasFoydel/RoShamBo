@@ -174,7 +174,7 @@ const styles = (theme) => ({
     },
   },
   appbar: {
-    zIndex: theme.zIndex.modal + 1,
+    zIndex: theme.zIndex.appBar,
   },
   logout: {
     opacity: '0.5',

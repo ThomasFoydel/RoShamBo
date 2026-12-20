@@ -65,19 +65,6 @@ const Register = ({ props: { handleAuth, setAuthPage, formState, setFormState, c
         <TextField
           required
           fullWidth
-          type="password"
-          variant="standard"
-          id="confirmpassword"
-          value={confirmpassword}
-          onChange={handleChange}
-          label="Confirm password"
-          className={classes.input}
-          autoComplete="new-password"
-          placeholder="Enter password"
-        />
-        <TextField
-          required
-          fullWidth
           id="password"
           type="password"
           value={password}
@@ -87,6 +74,19 @@ const Register = ({ props: { handleAuth, setAuthPage, formState, setFormState, c
           className={classes.input}
           autoComplete="new-password"
           placeholder="Enter password"
+        />
+        <TextField
+          required
+          fullWidth
+          type="password"
+          variant="standard"
+          id="confirmpassword"
+          value={confirmpassword}
+          onChange={handleChange}
+          label="Confirm password"
+          className={classes.input}
+          autoComplete="new-password"
+          placeholder="Confirm password"
         />
         <FormControlLabel
           label="Remember me"
