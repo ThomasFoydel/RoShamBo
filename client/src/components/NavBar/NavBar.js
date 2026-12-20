@@ -304,6 +304,7 @@ export default function Header() {
         <NavButton
           color="primary"
           onClick={logout}
+          disableElevation
           variant="contained"
           classes={{ root: classes.button }}
           className={`${classes.button} ${classes.logout}`}

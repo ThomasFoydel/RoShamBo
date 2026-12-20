@@ -102,8 +102,11 @@ const App = () => {
         updateState({ type: 'ADD_FRIEND', payload: user })
       })
 
-      socketRef.current.on('friendship-deleted', (user) => {
-        updateState({ type: 'REMOVE_FRIEND', payload: user._id })
+      socketRef.current.on('friendship-deleted', ({ user, friendshipId }) => {
+        updateState({
+          type: 'FRIENDSHIP_DELETED',
+          payload: { userId: user._id, friendshipId },
+        })
       })
 
       socketRef.current.on('new-friendrequest', ({ user, friendRequest }) => {

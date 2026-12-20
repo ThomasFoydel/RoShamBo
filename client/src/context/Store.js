@@ -15,6 +15,7 @@ export function reducer(state, action) {
       return {
         ...state,
         friendRequests: friendRequests || [],
+        lastDeletedFriendshipId: null,
         auth: { token },
         isLoggedIn: true,
         authModal: false,
@@ -30,6 +31,7 @@ export function reducer(state, action) {
         ...state,
         isLoggedIn: false,
         friendRequests: [],
+        lastDeletedFriendshipId: null,
         auth: { token: null },
         user: { name: '', displayEmail: '' },
       }
@@ -88,7 +90,24 @@ export function reducer(state, action) {
     case 'REMOVE_FRIEND_REQUEST':
       return {
         ...state,
-        friendRequests: (state.friendRequests || []).filter((request) => request._id !== payload._id),
+        friendRequests: (state.friendRequests || []).filter(
+          (request) => String(request._id) !== String(payload._id)
+        ),
+      }
+
+    case 'FRIENDSHIP_DELETED':
+      return {
+        ...state,
+        lastDeletedFriendshipId: payload.friendshipId,
+        user: {
+          ...state.user,
+          friends: (state.user.friends || []).filter(
+            (friend) => String(friend._id) !== String(payload.userId)
+          ),
+        },
+        friendRequests: (state.friendRequests || []).filter(
+          (request) => String(request._id) !== String(payload.friendshipId)
+        ),
       }
 
     default:
@@ -103,6 +122,7 @@ export default function Store(props) {
     authModal: false,
     isLoggedIn: false,
     friendRequests: [],
+    lastDeletedFriendshipId: null,
     currentThread: null,
     auth: { token: null },
     user: { name: '', displayEmail: '', id: null, friends: [] },

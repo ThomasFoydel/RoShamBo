@@ -2,7 +2,8 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import React, { useState, useEffect, useContext } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Button, Pagination } from '@mui/material'
+import { Button } from '@mui/material'
+import AppPagination from 'components/AppPagination/AppPagination'
 import useClasses from 'customHooks/useClasses'
 import ConfirmationDialog from 'components/ConfirmationDialog'
 import Post from './components/Post'
@@ -209,16 +210,12 @@ const Topic = () => {
         }}
       />
 
-      {pages > 1 && (
-        <div className={classes.pagination}>
-          <Pagination
-            count={pages}
-            page={page}
-            onChange={(_, value) => setPage(value)}
-            color="primary"
-          />
-        </div>
-      )}
+      <AppPagination
+        count={pages}
+        page={page}
+        onChange={setPage}
+        className={classes.pagination}
+      />
 
       <ConfirmationDialog
         open={!!confirmation}

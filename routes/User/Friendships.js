@@ -146,8 +146,10 @@ router.delete(
       const deletedFriendSocket = users[friendId]
       if (deletedFriendSocket) {
         const io = app.get('socketio')
-        const { friends, ...user } = await API.user.findById(userId)
-        io.to(deletedFriendSocket).emit('friendship-deleted', user)
+        io.to(deletedFriendSocket).emit('friendship-deleted', {
+          user: { _id: userId },
+          friendshipId: friendship._id,
+        })
       }
 
       return res.status(200).send({ status: 'success', message: 'Friendship deleted', friendId })

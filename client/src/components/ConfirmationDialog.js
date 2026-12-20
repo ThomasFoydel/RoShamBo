@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   Button,
   Dialog,
@@ -12,42 +13,62 @@ const ConfirmationDialog = ({
   title,
   message,
   confirmText = 'Confirm',
+  confirmColor = 'error',
   onConfirm,
   onClose,
-}) => (
-  <Dialog
-    open={open}
-    onClose={onClose}
-    fullWidth
-    maxWidth="xs"
-    PaperProps={{
-      sx: {
-        borderRadius: 2,
-        backgroundColor: '#eee',
-        color: '#003f85',
-      },
-    }}
-  >
-    <DialogTitle sx={{ fontWeight: 'bold' }}>{title}</DialogTitle>
+}) => {
+  const [displayContent, setDisplayContent] = useState({
+    title,
+    message,
+    confirmText,
+  })
 
-    <DialogContent>
-      <Typography>{message}</Typography>
-    </DialogContent>
+  useEffect(() => {
+    if (open) {
+      setDisplayContent({ title, message, confirmText })
+    }
+  }, [open, title, message, confirmText])
 
-    <DialogActions sx={{ padding: '1rem 1.5rem' }}>
-      <Button onClick={onClose} sx={{ color: '#555' }}>
-        Cancel
-      </Button>
-      <Button
-        onClick={onConfirm}
-        variant="contained"
-        color="error"
-        autoFocus
-      >
-        {confirmText}
-      </Button>
-    </DialogActions>
-  </Dialog>
-)
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      TransitionProps={{
+        onExited: () => setDisplayContent({}),
+      }}
+      fullWidth
+      maxWidth="xs"
+      PaperProps={{
+        sx: {
+          borderRadius: 2,
+          backgroundColor: '#eee',
+          color: '#003f85',
+        },
+      }}
+    >
+      <DialogTitle sx={{ fontWeight: 'bold' }}>
+        {displayContent.title}
+      </DialogTitle>
+
+      <DialogContent>
+        <Typography>{displayContent.message}</Typography>
+      </DialogContent>
+
+      <DialogActions sx={{ padding: '1rem 1.5rem' }}>
+        <Button onClick={onClose} sx={{ color: '#555' }}>
+          Cancel
+        </Button>
+        <Button
+          onClick={onConfirm}
+          variant="contained"
+          color={confirmColor}
+          autoFocus
+        >
+          {displayContent.confirmText}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
 
 export default ConfirmationDialog

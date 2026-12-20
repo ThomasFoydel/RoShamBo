@@ -2,7 +2,8 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import React, { useState, useEffect, useContext } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Avatar, Card, Typography, Pagination } from '@mui/material'
+import { Avatar, Card, Typography } from '@mui/material'
+import AppPagination from 'components/AppPagination/AppPagination'
 import useClasses from 'customHooks/useClasses'
 import PostForm from './components/PostForm'
 import { CTX } from 'context/Store'
@@ -157,24 +158,12 @@ const Forum = () => {
         </Card>
       ))}
 
-      {pages > 1 && (
-        <div className={classes.pagination}>
-          <Pagination
-            count={pages}
-            page={page}
-            onChange={(_, value) => setPage(value)}
-            color="primary"
-            sx={{
-              '& .MuiPaginationItem-root': {
-                color: 'text.primary',
-              },
-              '& .MuiPaginationItem-root.Mui-selected': {
-                color: 'primary.contrastText',
-              },
-            }}
-          />
-        </div>
-      )}
+      <AppPagination
+        count={pages}
+        page={page}
+        onChange={setPage}
+        className={classes.pagination}
+      />
     </div>
   )
 }
