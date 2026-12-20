@@ -5,7 +5,7 @@ import CommentForm from './CommentForm'
 import Comment from './Comment'
 
 const Post = ({
-  props: { post, setPosts, token, userId, deletePost, deleteComment, isLoggedIn, classes },
+  props: { post, setComments, token, userId, deletePost, deleteComment, isLoggedIn, classes },
 }) => (
   <Card className={classes.post}>
     <Grid container direction="column">
@@ -46,12 +46,12 @@ const Post = ({
         <Typography className={classes.postContent}>{post.content}</Typography>
       </Grid>
       <Grid item className={classes.comments}>
-        {post.comments.map((comment) => (
+        {(post.comments || []).map((comment) => (
           <Comment key={comment._id} props={{ comment, classes, userId, deleteComment }} />
         ))}
       </Grid>
       <Grid item>
-        {isLoggedIn && <CommentForm props={{ postId: post._id, setPosts, token }} />}
+        {isLoggedIn && <CommentForm props={{ postId: post._id, setComments, token }} />}
       </Grid>
     </Grid>
   </Card>

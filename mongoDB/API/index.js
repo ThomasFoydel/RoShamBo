@@ -58,60 +58,48 @@ const API = {
       return postWithAuthor
     },
     delete: (id) => Post.findByIdAndDelete(id, { useFindAndModify: false }),
-    findById: (id) => Post.findById(id),
-    findAll: (skip = 0, limit = 100) =>
+    findById: (id) => Post.findById(id).populate('author'),
+    findAll: (skip = 0, limit = 20) =>
       Post.find({})
-        .populate([
-          {
-            path: 'comments',
-            model: 'Comment',
-            populate: {
-              path: 'author',
-              model: 'User',
-            },
-          },
-          { path: 'author' },
-        ])
+        .populate('author')
         .sort({ createdAt: 'descending' })
         .skip(skip)
         .limit(limit),
-    addComment: (post, comment) =>
+    count: () => Post.countDocuments(),
+    findByAuthor: (author, skip = 0, limit = 20) =>
+      Post.find({ author })
+        .populate('author')
+        .sort({ createdAt: 'descending' })
+        .skip(skip)
+        .limit(limit),
+    countByAuthor: (author) => Post.countDocuments({ author }),
+    addComment: (postId, commentId) =>
       Post.findByIdAndUpdate(
-        post,
-        { $push: { comments: [comment] } },
+        postId,
+        { $push: { comments: commentId } },
         { new: true, useFindAndModify: false }
-      ).populate([
-        {
-          path: 'comments',
-          model: 'Comment',
-          populate: {
-            path: 'author',
-            model: 'User',
-          },
-        },
-        { path: 'author' },
-      ]),
+      ),
     removeComment: (postId, commentId) =>
       Post.findByIdAndUpdate(
         postId,
         { $pull: { comments: commentId } },
         { new: true, useFindAndModify: false }
-      ).populate([
-        {
-          path: 'comments',
-          model: 'Comment',
-          populate: {
-            path: 'author',
-            model: 'User',
-          },
-        },
-        { path: 'author' },
-      ]),
+      ),
   },
   comment: {
-    create: (content, author, post) => Comment.create({ content, author, post }),
+    create: async (content, author, post) => {
+      const comment = await Comment.create({ content, author, post })
+      return Comment.findById(comment._id).populate('author')
+    },
     find: (id) => Comment.findById(id),
-    findByPostId: (postId) => Comment.find({ post: postId }),
+    findByPostId: (postId, skip = 0, limit = 20) =>
+      Comment.find({ post: postId })
+        .populate('author')
+        .sort({ createdAt: 'ascending' })
+        .skip(skip)
+        .limit(limit),
+    countByPostId: (postId) => Comment.countDocuments({ post: postId }),
+    deleteByPostId: (postId) => Comment.deleteMany({ post: postId }),
     delete: (id) => Comment.findByIdAndDelete(id, { useFindAndModify: false }),
   },
   friendship: {

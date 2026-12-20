@@ -5,6 +5,35 @@ const auth = require('../../middleware/auth')
 
 const router = express.Router()
 
+router.get('/:profileId/posts', async (req, res) => {
+  try {
+    const { profileId } = req.params
+
+    if (!mongoose.Types.ObjectId.isValid(profileId)) {
+      return res.status(400).send({ status: 'error', message: 'Invalid profile ID' })
+    }
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1)
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20))
+    const skip = (page - 1) * limit
+
+    const [posts, total] = await Promise.all([
+      API.post.findByAuthor(profileId, skip, limit),
+      API.post.countByAuthor(profileId),
+    ])
+
+    return res.status(200).send({
+      status: 'success',
+      posts,
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    })
+  } catch (err) {
+    return res
+      .status(500)
+      .send({ status: 'error', message: 'Database is down, we are working to fix this' })
+  }
+})
+
 router.get('/:profileId', async (req, res) => {
   try {
     const userId = req.header('userId')

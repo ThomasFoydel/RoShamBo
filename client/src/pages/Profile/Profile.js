@@ -2,10 +2,11 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import { Link, useParams } from 'react-router-dom'
 import React, { useState, useEffect, useContext } from 'react'
-import { Avatar, Card, Typography, Button } from '@mui/material'
+import { Avatar, Card, Typography, Button, Pagination } from '@mui/material'
 import { PersonAdd, PersonRemove, SportsKabaddi } from '@mui/icons-material'
 import loadingblue from 'assets/images/loadingblue.gif'
 import useClasses from 'customHooks/useClasses'
+import ConfirmationDialog from 'components/ConfirmationDialog'
 import rps from 'assets/images/rps.jpeg'
 import { CTX } from 'context/Store'
 
@@ -155,6 +156,53 @@ const styles = (theme) => ({
       bottom: '0.2rem',
     },
   },
+  topics: {
+    position: 'relative',
+    width: '90vw',
+    maxWidth: '900px',
+    margin: '2rem auto',
+    padding: '1.5rem',
+    background: '#ddd',
+    color: theme.palette.primary.dark,
+  },
+  topic: {
+    padding: '1rem',
+    margin: '1rem 0',
+    background: '#ffffff99',
+    overflowWrap: 'break-word',
+    cursor: 'pointer',
+    transition: 'background-color .2s ease, box-shadow .2s ease',
+    '&:hover': {
+      backgroundColor: '#d5e8fa',
+      boxShadow: '0 3px 10px rgba(0, 0, 0, 0.12)',
+    },
+    '&:hover $topicLink': {
+      color: theme.palette.primary.main,
+    },
+  },
+  topicLink: {
+    color: theme.palette.primary.dark,
+    textDecoration: 'none',
+    transition: 'color .2s ease',
+  },
+  emptyTopicLink: {
+    color: theme.palette.primary.dark,
+    fontWeight: 600,
+    textDecoration: 'underline',
+    textUnderlineOffset: '3px',
+    '&:hover': {
+      color: theme.palette.primary.main,
+    },
+  },
+  topicContent: {
+    marginTop: '.5rem',
+    whiteSpace: 'pre-wrap',
+  },
+  topicPagination: {
+    display: 'flex',
+    justifyContent: 'center',
+    marginTop: '1.5rem',
+  },
 })
 
 const expStyles = {
@@ -186,9 +234,13 @@ const Profile = () => {
   const [backgroundPosition, setBackgroundPosition] = useState(null)
   const [fetchComplete, setFetchComplete] = useState(false)
   const [friendship, setFriendship] = useState(null)
+  const [confirmation, setConfirmation] = useState(null)
   const [loading, setLoading] = useState(false)
   const [userData, setUserData] = useState({})
   const [rank, setRank] = useState(null)
+  const [posts, setPosts] = useState([])
+  const [postsPage, setPostsPage] = useState(1)
+  const [postsPages, setPostsPages] = useState(1)
   const classes = useClasses(styles)
 
   const isCurrentUser = id === user.id
@@ -233,6 +285,25 @@ const Profile = () => {
     return () => (subscribed = false)
   }, [user.id, id])
 
+  useEffect(() => {
+    let subscribed = true
+
+    axios
+      .get(`/api/user/profiles/${id}/posts?page=${postsPage}&limit=20`)
+      .then(({ data }) => {
+        if (!subscribed) return
+        setPosts(data.posts || [])
+        setPostsPages(data.pagination?.pages || 1)
+      })
+      .catch(({ response }) => {
+        if (subscribed) toast.error(response?.data?.message || 'Unable to load forum posts')
+      })
+
+    return () => {
+      subscribed = false
+    }
+  }, [id, postsPage])
+
   const requestFriend = () => {
     axios
       .post('/api/user/friendships/', { id }, { headers: { 'x-auth-token': auth.token } })
@@ -249,14 +320,43 @@ const Profile = () => {
   }
 
   const removeFriend = () => {
-    axios
-      .delete(`/api/user/friendships/${id}`, { headers: { 'x-auth-token': auth.token } })
-      .then(({ data: { friendId } }) => {
-        setFriendship(null)
-        toast.success('Friendship deleted')
-        updateState({ type: 'REMOVE_FRIEND', payload: friendId })
-      })
-      .catch(({ response }) => toast.error(response?.data?.message))
+    setConfirmation({
+      title: 'Remove friend?',
+      message: `Are you sure you want to remove ${userData.name} from your friends?`,
+      confirmText: 'Remove friend',
+      onConfirm: async () => {
+        try {
+          const { data: { friendId } } = await axios.delete(
+            `/api/user/friendships/${id}`,
+            { headers: { 'x-auth-token': auth.token } }
+          )
+          setFriendship(null)
+          toast.success('Friendship deleted')
+          updateState({ type: 'REMOVE_FRIEND', payload: friendId })
+        } catch ({ response }) {
+          toast.error(response?.data?.message || 'Unable to remove friend')
+        }
+      },
+    })
+  }
+
+  const cancelFriendRequest = () => {
+    setConfirmation({
+      title: 'Cancel friend request?',
+      message: `Are you sure you want to cancel your friend request to ${userData.name}?`,
+      confirmText: 'Cancel request',
+      onConfirm: async () => {
+        try {
+          await axios.delete(`/api/user/friendships/${id}`, {
+            headers: { 'x-auth-token': auth.token },
+          })
+          setFriendship(null)
+          toast.success('Friend request cancelled')
+        } catch ({ response }) {
+          toast.error(response?.data?.message || 'Unable to cancel friend request')
+        }
+      },
+    })
   }
 
   return (
@@ -297,7 +397,7 @@ const Profile = () => {
                   <p>Add Friend</p>
                 </Button>
               )}
-              {isFriend && friendship && (
+              {isFriend && friendship && friendship.status === 'accepted' && (
                 <>
                   <Link to={`/friendbattle/${friendship._id}`}>
                     <Button className={classes.battleButton}>
@@ -311,6 +411,13 @@ const Profile = () => {
                   </Button>
                 </>
               )}
+              {friendship?.status === 'pending' &&
+                String(friendship.sender) === user.id && (
+                  <Button className={classes.requestButton} onClick={cancelFriendRequest}>
+                    <PersonRemove />
+                    <p>Cancel Request</p>
+                  </Button>
+                )}
               {isCurrentUser && !loading && (
                 <Typography className={classes.editLink} component={Link} to="/profile/edit">
                   edit profile
@@ -319,6 +426,54 @@ const Profile = () => {
             </>
           )}
         </div>
+      </Card>
+
+      <ConfirmationDialog
+        open={!!confirmation}
+        title={confirmation?.title}
+        message={confirmation?.message}
+        confirmText={confirmation?.confirmText}
+        onClose={() => setConfirmation(null)}
+        onConfirm={() => {
+          const action = confirmation?.onConfirm
+          setConfirmation(null)
+          action?.()
+        }}
+      />
+
+      <Card className={classes.topics}>
+        <Typography variant="h5">Forum Topics</Typography>
+        {posts.length === 0 && (
+          <Typography>
+            No forum topics yet.{' '}
+            <Link to="/forum" className={classes.emptyTopicLink}>
+              Visit the forum
+            </Link>
+          </Typography>
+        )}
+        {posts.map((post) => (
+          <Card
+            className={classes.topic}
+            key={post._id}
+            onClick={() => window.location.assign(`/forum/${post._id}`)}
+          >
+            <Typography variant="h6">
+              <Link to={`/forum/${post._id}`} state={{ returnTo: `/profile/${id}` }} className={classes.topicLink}>
+                {post.title}
+              </Link>
+            </Typography>
+          </Card>
+        ))}
+        {postsPages > 1 && (
+          <div className={classes.topicPagination}>
+            <Pagination
+              count={postsPages}
+              page={postsPage}
+              onChange={(_, value) => setPostsPage(value)}
+              color="primary"
+            />
+          </div>
+        )}
       </Card>
     </div>
   )
