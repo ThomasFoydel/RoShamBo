@@ -1,9 +1,10 @@
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import React, { useState, useEffect, useContext } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, Pagination } from '@mui/material'
 import useClasses from 'customHooks/useClasses'
+import ConfirmationDialog from 'components/ConfirmationDialog'
 import Post from './components/Post'
 import { CTX } from 'context/Store'
 
@@ -77,6 +78,7 @@ const Topic = () => {
   const { isLoggedIn } = appState
   const { postId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const classes = useClasses(styles)
 
   const [post, setPost] = useState(null)
@@ -84,6 +86,7 @@ const Topic = () => {
   const [page, setPage] = useState(1)
   const [pages, setPages] = useState(1)
   const [total, setTotal] = useState(0)
+  const [confirmation, setConfirmation] = useState(null)
 
   useEffect(() => {
     let subscribed = true
@@ -97,7 +100,7 @@ const Topic = () => {
       .catch(({ response }) => {
         if (subscribed) {
           toast.error(response?.data?.message || 'Unable to load topic')
-          navigate('/forum')
+          navigate(location.state?.returnTo || '/forum')
         }
       })
 
@@ -132,7 +135,7 @@ const Topic = () => {
         headers: { 'x-auth-token': token },
       })
       toast.success('Topic deleted')
-      navigate('/forum')
+      navigate(location.state?.returnTo || '/forum')
     } catch ({ response }) {
       toast.error(response?.data?.message || 'Unable to delete topic')
     }
@@ -159,6 +162,24 @@ const Topic = () => {
     }
   }
 
+  const requestDeletePost = (id) => {
+    setConfirmation({
+      title: 'Delete topic?',
+      message: 'This will permanently delete this topic and its comments.',
+      confirmText: 'Delete topic',
+      onConfirm: () => deletePost(id),
+    })
+  }
+
+  const requestDeleteComment = (commentId) => {
+    setConfirmation({
+      title: 'Delete comment?',
+      message: 'This comment will be permanently deleted.',
+      confirmText: 'Delete comment',
+      onConfirm: () => deleteComment(commentId),
+    })
+  }
+
   const handleCommentChange = (update) => {
     setComments((current) =>
       typeof update === 'function' ? update(current) : update
@@ -181,8 +202,8 @@ const Topic = () => {
           setComments: handleCommentChange,
           token,
           userId,
-          deletePost,
-          deleteComment,
+          deletePost: requestDeletePost,
+          deleteComment: requestDeleteComment,
           isLoggedIn,
           classes,
         }}
@@ -198,6 +219,19 @@ const Topic = () => {
           />
         </div>
       )}
+
+      <ConfirmationDialog
+        open={!!confirmation}
+        title={confirmation?.title}
+        message={confirmation?.message}
+        confirmText={confirmation?.confirmText}
+        onClose={() => setConfirmation(null)}
+        onConfirm={() => {
+          const action = confirmation?.onConfirm
+          setConfirmation(null)
+          action?.()
+        }}
+      />
     </div>
   )
 }

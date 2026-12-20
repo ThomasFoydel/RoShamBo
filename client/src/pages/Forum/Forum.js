@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import React, { useState, useEffect, useContext } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Avatar, Card, Typography, Pagination } from '@mui/material'
 import useClasses from 'customHooks/useClasses'
 import PostForm from './components/PostForm'
@@ -19,6 +19,18 @@ const styles = (theme) => ({
     padding: '1.5rem',
     background: '#eee',
     color: theme.palette.primary.dark,
+    cursor: 'pointer',
+    transition: 'background-color .2s ease, box-shadow .2s ease',
+    '&:hover': {
+      backgroundColor: '#d5e8fa',
+      boxShadow: '0 3px 10px rgba(0, 0, 0, 0.12)',
+    },
+    '&:hover $authorName': {
+      color: theme.palette.primary.main,
+    },
+    '&:hover $topicLink': {
+      color: theme.palette.primary.main,
+    },
   },
   author: {
     display: 'flex',
@@ -32,6 +44,7 @@ const styles = (theme) => ({
   authorName: {
     color: theme.palette.primary.dark,
     textDecoration: 'none',
+    transition: 'color .2s ease',
   },
   title: {
     fontSize: '1.8rem',
@@ -42,13 +55,7 @@ const styles = (theme) => ({
   topicLink: {
     color: theme.palette.primary.dark,
     textDecoration: 'none',
-    '&:hover': {
-      color: theme.palette.primary.main,
-    },
-  },
-  preview: {
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'break-word',
+    transition: 'color .2s ease',
   },
   pagination: {
     display: 'flex',
@@ -62,6 +69,7 @@ const Forum = () => {
   const { token } = appState.auth
   const { isLoggedIn } = appState
   const classes = useClasses(styles)
+  const navigate = useNavigate()
 
   const [posts, setPosts] = useState([])
   const [page, setPage] = useState(1)
@@ -71,6 +79,17 @@ const Forum = () => {
     setPosts((current) => [post, ...current].slice(0, 20))
     setPages((current) => Math.max(current, Math.ceil((current * 20 + 1) / 20)))
     setPage(1)
+  }
+
+  const openTopic = (postId) => navigate(`/forum/${postId}`)
+
+  const handleTopicKeyDown = (event, postId) => {
+    if (event.target.closest('a')) return
+
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      openTopic(postId)
+    }
   }
 
   useEffect(() => {
@@ -97,9 +116,22 @@ const Forum = () => {
       {isLoggedIn && <PostForm props={{ onPostCreated: handlePostCreated, token }} />}
 
       {posts.map((post) => (
-        <Card className={classes.topic} key={post._id}>
+        <Card
+          className={classes.topic}
+          key={post._id}
+          onClick={(event) => {
+            if (!event.target.closest('a')) openTopic(post._id)
+          }}
+          onKeyDown={(event) => handleTopicKeyDown(event, post._id)}
+          role="link"
+          tabIndex={0}
+          aria-label={`Open topic: ${post.title}`}
+        >
           <div className={classes.author}>
-            <Link to={`/profile/${post.author._id}`}>
+            <Link
+              to={`/profile/${post.author._id}`}
+              onClick={(event) => event.stopPropagation()}
+            >
               <Avatar
                 className={classes.avatar}
                 src={`/api/images/${post.author.profilePic}`}
@@ -110,6 +142,7 @@ const Forum = () => {
             <Typography
               component={Link}
               to={`/profile/${post.author._id}`}
+              onClick={(event) => event.stopPropagation()}
               className={classes.authorName}
             >
               {post.author.name}
@@ -117,11 +150,10 @@ const Forum = () => {
           </div>
 
           <Typography variant="h5" className={classes.title}>
-            <Link to={`/forum/${post._id}`} className={classes.topicLink}>
+            <span className={classes.topicLink}>
               {post.title}
-            </Link>
+            </span>
           </Typography>
-
         </Card>
       ))}
 

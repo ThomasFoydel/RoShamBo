@@ -25,15 +25,10 @@ const styles = (theme) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: '1.25rem 1.5rem',
-  },
-  heading: {
-    fontWeight: 'bold',
-  },
-  toggle: {
-    color: '#fff',
-    background: theme.palette.primary.main,
+    cursor: 'pointer',
+    transition: 'background .2s ease',
     '&:hover': {
-      background: theme.palette.primary.dark,
+      background: '#d2d2d2',
     },
   },
   form: {
@@ -74,7 +69,17 @@ const PostForm = ({ props: { onPostCreated, token } }) => {
   const [form, setForm] = useState(initialState)
   const [expanded, setExpanded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [headerHovered, setHeaderHovered] = useState(false)
   const classes = useClasses(styles)
+
+  const toggleExpanded = () => setExpanded((current) => !current)
+
+  const handleHeaderKeyDown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      toggleExpanded()
+    }
+  }
 
   const makePost = async (e) => {
     e.preventDefault()
@@ -121,9 +126,18 @@ const PostForm = ({ props: { onPostCreated, token } }) => {
 
   return (
     <Box className={classes.container}>
-      <Box className={classes.header}>
+      <Box
+        className={classes.header}
+        onClick={toggleExpanded}
+        onKeyDown={handleHeaderKeyDown}
+        onMouseEnter={() => setHeaderHovered(true)}
+        onMouseLeave={() => setHeaderHovered(false)}
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+      >
         <Box>
-          <Typography variant="h6" className={classes.heading}>
+          <Typography variant="h6" fontWeight="bold">
             Start a discussion
           </Typography>
           <Typography variant="body2">
@@ -132,9 +146,18 @@ const PostForm = ({ props: { onPostCreated, token } }) => {
         </Box>
 
         <IconButton
-          className={classes.toggle}
-          onClick={() => setExpanded((current) => !current)}
+          sx={{
+            color: '#fff',
+            backgroundColor: headerHovered ? 'primary.dark' : 'primary.main',
+            transform: headerHovered ? 'scale(1.08)' : 'scale(1)',
+            transition: 'background-color .2s ease, transform .2s ease',
+            '&:hover': {
+              backgroundColor: 'primary.dark',
+            },
+          }}
           aria-label={expanded ? 'Close topic form' : 'Create a topic'}
+          tabIndex={-1}
+          disableRipple
         >
           {expanded ? <Close /> : <Add />}
         </IconButton>
