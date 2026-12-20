@@ -182,9 +182,7 @@ const Topic = () => {
   }
 
   const handleCommentChange = (update) => {
-    setComments((current) =>
-      typeof update === 'function' ? update(current) : update
-    )
+    setComments((current) => (typeof update === 'function' ? update(current) : update))
     setTotal((current) => {
       const nextTotal = current + 1
       setPages(Math.max(1, Math.ceil(nextTotal / 20)))
@@ -210,12 +208,7 @@ const Topic = () => {
         }}
       />
 
-      <AppPagination
-        count={pages}
-        page={page}
-        onChange={setPage}
-        className={classes.pagination}
-      />
+      <AppPagination count={pages} page={page} onChange={setPage} className={classes.pagination} />
 
       <ConfirmationDialog
         open={!!confirmation}

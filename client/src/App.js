@@ -164,12 +164,24 @@ const App = () => {
               <Route
                 exact
                 path="/messages"
-                element={!isLoggedIn ? <Landing /> : socketLoaded ? <Messages props={{ socketRef }} /> : null}
+                element={
+                  !isLoggedIn ? (
+                    <Landing />
+                  ) : socketLoaded ? (
+                    <Messages props={{ socketRef }} />
+                  ) : null
+                }
               />
               <Route
                 exact
                 path="/battle/random"
-                element={!isLoggedIn ? <Landing /> : socketLoaded ? <RandomBattle props={{ socketRef }} /> : null}
+                element={
+                  !isLoggedIn ? (
+                    <Landing />
+                  ) : socketLoaded ? (
+                    <RandomBattle props={{ socketRef }} />
+                  ) : null
+                }
               />
               <Route
                 exact
@@ -179,11 +191,21 @@ const App = () => {
               <Route
                 exact
                 path="/friendbattle/:friendshipId"
-                element={!isLoggedIn ? <Landing /> : socketLoaded ? <FriendBattle props={{ socketRef }} /> : null}
+                element={
+                  !isLoggedIn ? (
+                    <Landing />
+                  ) : socketLoaded ? (
+                    <FriendBattle props={{ socketRef }} />
+                  ) : null
+                }
               />
               <Route exact path="/howto" element={<HowTo />} />
               <Route exact path="/forum" element={socketOrNotLoggedIn ? <Forum /> : <></>} />
-              <Route exact path="/forum/:postId" element={socketOrNotLoggedIn ? <Topic /> : <></>} />
+              <Route
+                exact
+                path="/forum/:postId"
+                element={socketOrNotLoggedIn ? <Topic /> : <></>}
+              />
             </Routes>
             <Auth />
           </div>

@@ -46,9 +46,7 @@ const ConfirmationDialog = ({
         },
       }}
     >
-      <DialogTitle sx={{ fontWeight: 'bold' }}>
-        {displayContent.title}
-      </DialogTitle>
+      <DialogTitle sx={{ fontWeight: 'bold' }}>{displayContent.title}</DialogTitle>
 
       <DialogContent>
         <Typography>{displayContent.message}</Typography>
@@ -58,12 +56,7 @@ const ConfirmationDialog = ({
         <Button onClick={onClose} sx={{ color: '#555' }}>
           Cancel
         </Button>
-        <Button
-          onClick={onConfirm}
-          variant="contained"
-          color={confirmColor}
-          autoFocus
-        >
+        <Button onClick={onConfirm} variant="contained" color={confirmColor} autoFocus>
           {displayContent.confirmText}
         </Button>
       </DialogActions>

@@ -11,7 +11,9 @@
     "client": "npm start --prefix client",
     "server-install": "npm install",
     "install-all": "npm i -D concurrently; concurrently \"npm run server-install\" \"npm run client-install\"",
-    "dev": "concurrently \"npm run server\" \"npm run client\""
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": "22.x"
@@ -31,6 +33,7 @@
     "socket.io": "^4.0.0"
   },
   "devDependencies": {
-    "concurrently": "^7.6.0"
+    "concurrently": "^7.6.0",
+    "prettier": "^3.10.3"
   }
 }

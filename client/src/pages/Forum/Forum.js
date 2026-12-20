@@ -129,14 +129,8 @@ const Forum = () => {
           aria-label={`Open topic: ${post.title}`}
         >
           <div className={classes.author}>
-            <Link
-              to={`/profile/${post.author._id}`}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <Avatar
-                className={classes.avatar}
-                src={`/api/images/${post.author.profilePic}`}
-              >
+            <Link to={`/profile/${post.author._id}`} onClick={(event) => event.stopPropagation()}>
+              <Avatar className={classes.avatar} src={`/api/images/${post.author.profilePic}`}>
                 {post.author.name?.[0]?.toUpperCase()}
               </Avatar>
             </Link>
@@ -151,19 +145,12 @@ const Forum = () => {
           </div>
 
           <Typography variant="h5" className={classes.title}>
-            <span className={classes.topicLink}>
-              {post.title}
-            </span>
+            <span className={classes.topicLink}>{post.title}</span>
           </Typography>
         </Card>
       ))}
 
-      <AppPagination
-        count={pages}
-        page={page}
-        onChange={setPage}
-        className={classes.pagination}
-      />
+      <AppPagination count={pages} page={page} onChange={setPage} className={classes.pagination} />
     </div>
   )
 }

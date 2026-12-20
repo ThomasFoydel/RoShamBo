@@ -70,7 +70,7 @@ export function reducer(state, action) {
         user: {
           ...state.user,
           friends: (state.user.friends || []).some((friend) => friend._id === payload._id)
-            ? (state.user.friends || [])
+            ? state.user.friends || []
             : [...(state.user.friends || []), payload],
         },
       }

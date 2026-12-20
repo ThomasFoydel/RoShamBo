@@ -74,9 +74,7 @@ const Message = ({ props: { message, userId } }) => {
           <Stack
             direction="row"
             alignItems="center"
-            className={`${classes.authorSection} ${
-              mine ? classes.mineAuthorSection : ''
-            }`}
+            className={`${classes.authorSection} ${mine ? classes.mineAuthorSection : ''}`}
           >
             <Avatar
               sx={{ color: 'inherit' }}

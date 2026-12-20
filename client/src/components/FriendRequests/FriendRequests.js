@@ -83,10 +83,7 @@ const FriendRequests = () => {
   const displayedRequests = friendRequests
   const pageCount = Math.ceil(displayedRequests.length / REQUESTS_PER_PAGE)
   const startIndex = (page - 1) * REQUESTS_PER_PAGE
-  const visibleRequests = displayedRequests.slice(
-    startIndex,
-    startIndex + REQUESTS_PER_PAGE
-  )
+  const visibleRequests = displayedRequests.slice(startIndex, startIndex + REQUESTS_PER_PAGE)
 
   useEffect(() => {
     setPage(1)
@@ -126,11 +123,7 @@ const FriendRequests = () => {
 
   return (
     <div className={classes.friendRequests}>
-      <h3>
-        {displayedRequests.length === 0
-          ? 'No Pending Friend Requests'
-          : 'Friend Requests'}
-      </h3>
+      <h3>{displayedRequests.length === 0 ? 'No Pending Friend Requests' : 'Friend Requests'}</h3>
       {visibleRequests.map((request) => (
         <FriendRequest
           key={request._id}

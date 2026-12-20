@@ -61,13 +61,7 @@ const ChatBox = ({ props: { token, currentThread } }) => {
 
   return (
     <form onSubmit={sendMessage}>
-      <Grid
-        container
-        wrap="nowrap"
-        direction="row"
-        alignItems="center"
-        className={classes.chatbox}
-      >
+      <Grid container wrap="nowrap" direction="row" alignItems="center" className={classes.chatbox}>
         <Grid
           item
           component={Input}
