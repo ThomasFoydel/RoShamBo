@@ -1,12 +1,12 @@
-import axios from 'axios'
-import { toast } from 'react-toastify'
-import { Link } from 'react-router-dom'
 import { Close } from '@mui/icons-material'
-import React, { useState, useContext } from 'react'
-import { Grid, Card, Avatar, Input, Button, Typography, IconButton } from '@mui/material'
+import { Avatar, Button, Card, Grid, IconButton, Input, Typography } from '@mui/material'
+import axios from 'axios'
 import ImageUpload from 'components/ImageUpload/ImageUpload'
-import useClasses from 'customHooks/useClasses'
 import { CTX } from 'context/Store'
+import useClasses from 'customHooks/useClasses'
+import React, { useContext, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { toast } from 'react-toastify'
 
 const styles = (theme) => ({
   editProfile: {

@@ -1,6 +1,6 @@
-import { Link } from 'react-router-dom'
-import useClasses from 'customHooks/useClasses'
 import hands from 'assets/images/instructions.gif'
+import useClasses from 'customHooks/useClasses'
+import { Link } from 'react-router-dom'
 
 const styles = (theme) => ({
   container: {

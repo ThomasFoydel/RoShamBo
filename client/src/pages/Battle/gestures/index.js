@@ -1,8 +1,8 @@
-import { rockGesture } from './rock'
 import { birdGesture } from './bird'
-import { treeGesture } from './tree'
 import { paperGesture } from './paper'
+import { rockGesture } from './rock'
 import { scissorsGesture } from './scissors'
+import { treeGesture } from './tree'
 
 const gestures = {
   rock: rockGesture,

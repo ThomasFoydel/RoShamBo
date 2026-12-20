@@ -1,7 +1,8 @@
 import axios from 'axios'
-import { toast } from 'react-toastify'
-import React, { useState, useEffect, useRef } from 'react'
 import useClasses from 'customHooks/useClasses'
+import React, { useEffect, useRef, useState } from 'react'
+import { toast } from 'react-toastify'
+
 import Message from './Message'
 
 const styles = () => ({

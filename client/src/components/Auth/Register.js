@@ -1,15 +1,15 @@
+import { Lock } from '@mui/icons-material'
 import {
-  Grid,
-  Paper,
   Avatar,
   Button,
   Checkbox,
+  FormControlLabel,
+  Grid,
+  Paper,
   TextField,
   Typography,
-  FormControlLabel,
 } from '@mui/material'
 import { useState } from 'react'
-import { Lock } from '@mui/icons-material'
 
 const Register = ({ props: { handleAuth, setAuthPage, formState, setFormState, classes } }) => {
   const { name, email, password, confirmpassword } = formState.register

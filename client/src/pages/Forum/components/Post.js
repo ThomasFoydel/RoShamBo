@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom'
 import { Delete as DeleteIcon } from '@mui/icons-material'
-import { Card, Typography, Avatar, Grid, IconButton } from '@mui/material'
-import CommentForm from './CommentForm'
+import { Avatar, Card, Grid, IconButton, Typography } from '@mui/material'
+import { Link } from 'react-router-dom'
+
 import Comment from './Comment'
+import CommentForm from './CommentForm'
 
 const Post = ({
   props: { post, setComments, token, userId, deletePost, deleteComment, isLoggedIn, classes },

@@ -1,11 +1,11 @@
+import { Avatar, Grid, Typography } from '@mui/material'
 import axios from 'axios'
-import { toast } from 'react-toastify'
-import { Link } from 'react-router-dom'
-import { Avatar, Typography, Grid } from '@mui/material'
-import React, { useState, useEffect, useContext } from 'react'
 import AppPagination from 'components/AppPagination/AppPagination'
-import useClasses from 'customHooks/useClasses'
 import { CTX } from 'context/Store'
+import useClasses from 'customHooks/useClasses'
+import React, { useContext, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { toast } from 'react-toastify'
 
 const FRIENDS_PER_PAGE = 5
 

@@ -1,6 +1,6 @@
-import { Link } from 'react-router-dom'
 import { Delete as DeleteIcon } from '@mui/icons-material'
-import { Typography, Avatar, Grid, IconButton } from '@mui/material'
+import { Avatar, Grid, IconButton, Typography } from '@mui/material'
+import { Link } from 'react-router-dom'
 
 const Comment = ({ props: { comment, userId, deleteComment, classes } }) => (
   <div className={classes.comment}>
