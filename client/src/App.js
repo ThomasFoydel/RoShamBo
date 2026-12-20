@@ -149,7 +149,7 @@ const App = () => {
           >
             <NavBar />
             <Routes>
-              <Route exact path="/" element={loggedAndLoaded ? <Home /> : <Landing />} />
+              <Route exact path="/" element={isLoggedIn ? <Home /> : <Landing />} />
               <Route
                 exact
                 path="/profile/edit"

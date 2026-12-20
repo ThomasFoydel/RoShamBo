@@ -121,6 +121,7 @@ export default function Store(props) {
     messages: {},
     authModal: false,
     isLoggedIn: false,
+    authInitialized: false,
     friendRequests: [],
     lastDeletedFriendshipId: null,
     currentThread: null,

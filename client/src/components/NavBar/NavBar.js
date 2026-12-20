@@ -191,14 +191,10 @@ export default function Header() {
   const openModal = () => updateState({ type: 'AUTH_MODAL', payload: true })
 
   useEffect(() => {
-    routes.forEach((route) => {
-      if (
-        window.location.pathname === route.link &&
-        currentActiveIndex !== route.activeIndex
-      ) {
-        setCurrentTabIndex(route.activeIndex)
-      }
-    })
+    const currentRoute = routes.find((route) => window.location.pathname === route.link)
+    if (currentRoute && currentActiveIndex !== currentRoute.activeIndex) {
+      setCurrentTabIndex(currentRoute.activeIndex)
+    }
   }, [currentActiveIndex, routes])
 
   const logout = () => updateState({ type: 'LOGOUT' })
@@ -207,7 +203,7 @@ export default function Header() {
     <>
       <Tabs
         indicatorColor="primary"
-        value={currentActiveIndex}
+        value={isLoggedIn ? currentActiveIndex : currentActiveIndex === 0 ? 0 : 1}
         onChange={handleChange}
         className={classes.tabContainer}
       >
@@ -218,7 +214,7 @@ export default function Header() {
               component={Link}
               label={route.name}
               key={`${route}${index}`}
-              tabIndex={route.activeIndex}
+              value={route.activeIndex}
             />
           )
         )}
