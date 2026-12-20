@@ -121,6 +121,17 @@ const App = () => {
         )
         updateState({ type: 'ADD_FRIEND_REQUEST', payload: friendRequest })
       })
+
+      socketRef.current.on('friendbattle-request', ({ friendshipId, challengerName }) => {
+        toast.info(
+          <div>
+            <Link className={classes.link} to={`/friendbattle/${friendshipId}`}>
+              <span>{challengerName} wants to battle you</span>
+            </Link>
+          </div>,
+          { icon: false }
+        )
+      })
     }
 
     return () => {

@@ -274,10 +274,55 @@ mongoose
       })
 
       socket.on('join-room', ({ roomId, mySocketId, peerId }) => {
+        if (!socket.userId) return
+
         socket.join(roomId)
         socket.to(roomId).emit('user-connected', { mySocketId, userId: peerId })
 
         const roomCount = io.sockets.adapter.rooms.get(roomId).size
+
+        API.friendship.findById(roomId).then((friendship) => {
+          console.log('Battle request: friendship lookup', {
+            roomId,
+            found: !!friendship,
+            status: friendship?.status,
+            userId: socket.userId,
+          })
+
+          if (!friendship || friendship.status !== 'accepted') return
+
+          const userId = socket.userId.toString()
+          const participants = friendship.participants.map((participant) =>
+            participant.toString()
+          )
+          if (!participants.includes(userId)) return
+
+          const isSender = friendship.sender._id.toString() === userId
+          const friend = isSender ? friendship.receiver : friendship.sender
+          const friendSocketId = users[friend._id.toString()]
+          const friendSocket = io.sockets.sockets.get(friendSocketId)
+
+          console.log('Battle request: recipient lookup', {
+            friendId: friend._id.toString(),
+            friendSocketId,
+            socketFound: !!friendSocket,
+            connected: friendSocket?.connected,
+            rooms: friendSocket ? [...friendSocket.rooms] : [],
+          })
+
+          if (!friendSocket) return
+
+          const isInBattle = [...friendSocket.rooms].some(
+            (room) => room !== friendSocket.id
+          )
+          if (isInBattle) return
+
+          io.to(friendSocketId).emit('friendbattle-request', {
+            challengerName: isSender ? friendship.sender.name : friendship.receiver.name,
+            friendshipId: roomId,
+          })
+          console.log('Battle request: notification emitted', friendSocketId)
+        }).catch((err) => console.error('friendbattle-request error:', err))
         if (roomCount === 2) {
           API.friendship.findById(roomId).then((foundFriendship) => {
             if (foundFriendship.gameState.gameRunning) {
