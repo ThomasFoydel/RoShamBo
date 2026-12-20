@@ -2,7 +2,8 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import { Link, useParams } from 'react-router-dom'
 import React, { useState, useEffect, useContext } from 'react'
-import { Avatar, Card, Typography, Button, Pagination } from '@mui/material'
+import { Avatar, Card, Typography, Button } from '@mui/material'
+import AppPagination from 'components/AppPagination/AppPagination'
 import { PersonAdd, PersonRemove, SportsKabaddi } from '@mui/icons-material'
 import loadingblue from 'assets/images/loadingblue.gif'
 import useClasses from 'customHooks/useClasses'
@@ -141,7 +142,14 @@ const styles = (theme) => ({
     top: '0.2rem',
     color: 'white',
     right: '0.2rem',
-    width: '9.5rem',
+    width: '11rem',
+    minWidth: '11rem',
+    padding: '0.5rem 1rem',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.5rem',
+    whiteSpace: 'nowrap',
     textAlign: 'center',
     position: 'absolute',
     background: theme.palette.primary.main,
@@ -149,7 +157,7 @@ const styles = (theme) => ({
       background: theme.palette.primary.dark,
     },
     p: {
-      marginLeft: '1rem',
+      margin: 0,
     },
     [theme.breakpoints.down('sm')]: {
       top: 'unset',
@@ -230,7 +238,7 @@ const expStyles = {
 
 const Profile = () => {
   const { id } = useParams()
-  const [{ user, auth, isLoggedIn }, updateState] = useContext(CTX)
+  const [{ user, auth, isLoggedIn, friendRequests, lastDeletedFriendshipId }, updateState] = useContext(CTX)
   const [backgroundPosition, setBackgroundPosition] = useState(null)
   const [fetchComplete, setFetchComplete] = useState(false)
   const [friendship, setFriendship] = useState(null)
@@ -245,14 +253,47 @@ const Profile = () => {
 
   const isCurrentUser = id === user.id
   const isFriend = user.friends && !!user.friends.find((f) => f._id === id)
+  const incomingFriendRequest = (friendRequests || []).find(
+    (request) =>
+      String(request.sender?._id || request.sender) === id &&
+      String(request.receiver?._id || request.receiver) === user.id
+  )
 
   useEffect(() => {
     setBackgroundPosition(['left', 'center', 'right'][Math.floor(Math.random() * 3)])
   }, [])
 
   useEffect(() => {
-    if (!isFriend) setFriendship(null)
+    if (!isFriend) {
+      setFriendship(null)
+    } else {
+      setFriendship((current) =>
+        current?.status === 'pending' ? { ...current, status: 'accepted' } : current
+      )
+    }
   }, [isFriend])
+
+  useEffect(() => {
+    if (incomingFriendRequest) {
+      setFriendship(incomingFriendRequest)
+    } else {
+      setFriendship((current) =>
+        current?.status === 'pending' &&
+        String(current.sender?._id || current.sender) === id
+          ? null
+          : current
+      )
+    }
+  }, [incomingFriendRequest, id])
+
+  useEffect(() => {
+    if (
+      lastDeletedFriendshipId &&
+      String(friendship?._id) === String(lastDeletedFriendshipId)
+    ) {
+      setFriendship(null)
+    }
+  }, [lastDeletedFriendshipId, friendship])
 
   useEffect(() => {
     let subscribed = true
@@ -305,18 +346,32 @@ const Profile = () => {
   }, [id, postsPage])
 
   const requestFriend = () => {
-    axios
-      .post('/api/user/friendships/', { id }, { headers: { 'x-auth-token': auth.token } })
-      .then(({ data }) => {
-        setFriendship(data.newFriendRequest || data.friendship)
-        if (data.newFriend) {
-          updateState({ type: 'ADD_FRIEND', payload: data.newFriend })
-          toast.success('Friend request accepted')
-        } else {
-          toast.success('Friend request sent')
+    setConfirmation({
+      title: 'Send friend request?',
+      message: `Would you like to send ${userData.name} a friend request?`,
+      confirmText: 'Send request',
+      confirmColor: 'primary',
+      onConfirm: async () => {
+        try {
+          const { data } = await axios.post(
+            '/api/user/friendships/',
+            { id },
+            { headers: { 'x-auth-token': auth.token } }
+          )
+
+          if (data.newFriend) {
+            setFriendship(data.friendship)
+            updateState({ type: 'ADD_FRIEND', payload: data.newFriend })
+            toast.success('Friend request accepted')
+          } else {
+            setFriendship(data.newFriendRequest || data.friendship)
+            toast.success('Friend request sent')
+          }
+        } catch ({ response }) {
+          toast.error(response?.data?.message || 'Unable to send friend request')
         }
-      })
-      .catch(({ response }) => toast.error(response?.data?.message))
+      },
+    })
   }
 
   const removeFriend = () => {
@@ -354,6 +409,30 @@ const Profile = () => {
           toast.success('Friend request cancelled')
         } catch ({ response }) {
           toast.error(response?.data?.message || 'Unable to cancel friend request')
+        }
+      },
+    })
+  }
+
+  const acceptFriendRequest = () => {
+    setConfirmation({
+      title: 'Accept friend request?',
+      message: `Would you like to accept ${userData.name}'s friend request?`,
+      confirmText: 'Accept request',
+      confirmColor: 'primary',
+      onConfirm: async () => {
+        try {
+          const { data } = await axios.post(
+            '/api/user/friendships/',
+            { id },
+            { headers: { 'x-auth-token': auth.token } }
+          )
+
+          setFriendship(data.friendship)
+          updateState({ type: 'ADD_FRIEND', payload: data.newFriend })
+          toast.success('Friend request accepted')
+        } catch ({ response }) {
+          toast.error(response?.data?.message || 'Unable to accept friend request')
         }
       },
     })
@@ -412,10 +491,18 @@ const Profile = () => {
                 </>
               )}
               {friendship?.status === 'pending' &&
-                String(friendship.sender) === user.id && (
+                String(friendship.sender?._id || friendship.sender) === user.id && (
                   <Button className={classes.requestButton} onClick={cancelFriendRequest}>
                     <PersonRemove />
                     <p>Cancel Request</p>
+                  </Button>
+                )}
+              {friendship?.status === 'pending' &&
+                String(friendship.sender?._id || friendship.sender) !== user.id &&
+                isLoggedIn && (
+                  <Button className={classes.requestButton} onClick={acceptFriendRequest}>
+                    <PersonAdd />
+                    <p>Accept Request</p>
                   </Button>
                 )}
               {isCurrentUser && !loading && (
@@ -464,16 +551,12 @@ const Profile = () => {
             </Typography>
           </Card>
         ))}
-        {postsPages > 1 && (
-          <div className={classes.topicPagination}>
-            <Pagination
-              count={postsPages}
-              page={postsPage}
-              onChange={(_, value) => setPostsPage(value)}
-              color="primary"
-            />
-          </div>
-        )}
+        <AppPagination
+          count={postsPages}
+          page={postsPage}
+          onChange={setPostsPage}
+          className={classes.topicPagination}
+        />
       </Card>
     </div>
   )

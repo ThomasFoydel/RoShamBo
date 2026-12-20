@@ -7,11 +7,9 @@ import App from './App'
 const root = ReactDOM.createRoot(document.getElementById('root'))
 
 root.render(
-  <React.StrictMode>
-    <Router>
-      <Store>
-        <App />
-      </Store>
-    </Router>
-  </React.StrictMode>
+  <Router>
+    <Store>
+      <App />
+    </Store>
+  </Router>
 )

@@ -6,8 +6,9 @@ const styles = (theme) => ({
   message: {
     padding: '.5em',
     margin: '.5em 0',
-    background: '#111',
+    background: '#171717',
     borderRadius: '18px 18px 18px 2px',
+    transition: 'background-color 0.2s ease',
   },
   mine: {
     borderRadius: '18px 18px 2px 18px',
@@ -29,14 +30,15 @@ const styles = (theme) => ({
   },
   profileLink: {
     color: 'white',
-    transition: 'all 0.2s ease',
+    textDecoration: 'none',
+    transition: 'color 0.2s ease',
     img: {
-      transition: 'all 0.2s ease',
+      transition: 'opacity 0.2s ease',
     },
     '&:hover': {
       color: theme.palette.secondary.light,
       img: {
-        opacity: '0.8',
+        opacity: 0.8,
       },
     },
   },
@@ -47,7 +49,8 @@ const styles = (theme) => ({
     padding: '1em',
     borderRadius: '12px',
     overflowWrap: 'break-word',
-    background: 'rgba(255,255,255,0.2)',
+    background: 'rgba(255,255,255,0.16)',
+    lineHeight: 1.5,
   },
   senderName: {
     textAlign: 'center',
@@ -65,18 +68,20 @@ const Message = ({ props: { message, userId } }) => {
   const classes = useClasses(styles)
 
   return (
-    <Stack className={`${classes.message} ${mine && classes.mine}`}>
+    <Stack className={`${classes.message} ${mine ? classes.mine : ''}`}>
       <div>
         <Link to={`/profile/${message.sender._id}`} className={classes.profileLink}>
           <Stack
             direction="row"
             alignItems="center"
-            className={`${classes.authorSection} ${mine && classes.mineAuthorSection}`}
+            className={`${classes.authorSection} ${
+              mine ? classes.mineAuthorSection : ''
+            }`}
           >
             <Avatar
               sx={{ color: 'inherit' }}
               className={`${classes.senderProfilePic} ${
-                message.sender.profilePic && classes.noBackground
+                message.sender.profilePic ? classes.noBackground : ''
               }`}
               src={`/api/images/${message.sender.profilePic}`}
             >

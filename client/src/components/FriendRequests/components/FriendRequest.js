@@ -3,12 +3,14 @@ import { Button, Typography } from '@mui/material'
 const FriendRequest = ({ props: { request, reject, accept, classes } }) => (
   <div className={classes.friendRequest}>
     <Typography className={classes.name}>{request.sender.name}</Typography>
-    <Button className={classes.btn} onClick={() => accept(request._id)}>
-      accept
-    </Button>
-    <Button className={classes.btn} onClick={() => reject(request.sender._id, request._id)}>
-      reject
-    </Button>
+    <div className={classes.actions}>
+      <Button className={classes.acceptBtn} onClick={() => accept(request._id)}>
+        Accept
+      </Button>
+      <Button className={classes.rejectBtn} onClick={reject}>
+        Reject
+      </Button>
+    </div>
   </div>
 )
 

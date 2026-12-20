@@ -23,13 +23,13 @@ router.post('/register', async (req, res) => {
   const { email, name, password, confirmpassword } = req.body || {}
   const allFieldsExist = email && name && password && confirmpassword
   if (!allFieldsExist) {
-    return res.status(400).send({ status: 'error', message: 'All fields required' })
+    return res.status(400).send({ status: 'error', message: 'All fields are required.' })
   }
 
   const re =
     /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
   if (!re.test(String(email).toLowerCase())) {
-    return res.status(400).send({ status: 'error', message: 'Valid email required' })
+    return res.status(400).send({ status: 'error', message: 'Please enter a valid email address.' })
   }
 
   let existingUser
@@ -38,7 +38,7 @@ router.post('/register', async (req, res) => {
     if (existingUser) {
       return res
         .status(400)
-        .send({ status: 'error', message: 'Account with this email already exists' })
+        .send({ status: 'error', message: 'An account with this email address already exists.' })
     }
   } catch (err) {
     return res
@@ -49,16 +49,32 @@ router.post('/register', async (req, res) => {
   if (name.length < 5 || name.length > 10) {
     return res
       .status(400)
-      .send({ status: 'error', message: 'Name must be between 5 and 10 characters' })
+      .send({ status: 'error', message: 'Username must be between 5 and 10 characters.' })
   }
 
   if (password !== confirmpassword) {
-    return res.status(400).send({ status: 'error', message: 'Passwords do not match' })
+    return res.status(400).send({ status: 'error', message: 'Passwords do not match.' })
   }
 
-  const secure = /^(?=.*[\w])(?=.*[\W])[\w\W]{8,}$/
-  if (!secure.test(String(password).toLowerCase())) {
-    return res.status(400).send({ status: 'error', message: 'Password must be more secure' })
+  if (password.length < 8) {
+    return res.status(400).send({
+      status: 'error',
+      message: 'Password must be at least 8 characters long.',
+    })
+  }
+
+  if (!/\w/.test(password)) {
+    return res.status(400).send({
+      status: 'error',
+      message: 'Password must include at least one letter, number, or underscore.',
+    })
+  }
+
+  if (!/\W/.test(password)) {
+    return res.status(400).send({
+      status: 'error',
+      message: 'Password must include at least one special character, such as !, @, or #.',
+    })
   }
 
   try {

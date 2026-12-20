@@ -2,11 +2,9 @@ import {
   Tab,
   Tabs,
   List,
-  Menu,
   AppBar,
   Button,
   Toolbar,
-  MenuItem,
   ListItem,
   useTheme,
   IconButton,
@@ -75,23 +73,6 @@ const Logo = styled('img')(({ theme }) => ({
   },
 }))
 
-const BattleMenu = styled(Menu)(({ theme }) => ({
-  '.MuiPaper-root.MuiMenu-paper': {
-    color: 'white',
-    borderRadius: 0,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderTopWidth: '0px',
-    top: '111px !important',
-    borderColor: theme.palette.primary.dark,
-    backgroundColor: theme.palette.common.blue,
-    [theme.breakpoints.down('xl')]: {},
-    [theme.breakpoints.down('lg')]: {
-      top: '88px !important',
-    },
-  },
-}))
-
 const styles = (theme) => ({
   tabContainer: {
     marginLeft: 'auto',
@@ -142,7 +123,6 @@ const styles = (theme) => ({
     width: '200px',
     backgroundColor: theme.palette.common.blue,
   },
-
   drawerItemText: {
     ...theme.typography.tab,
     opacity: 0.7,
@@ -174,7 +154,7 @@ const styles = (theme) => ({
     },
   },
   appbar: {
-    zIndex: theme.zIndex.modal + 1,
+    zIndex: theme.zIndex.appBar,
   },
   logout: {
     opacity: '0.5',
@@ -184,35 +164,10 @@ const styles = (theme) => ({
   },
 })
 
-const menuOptions = [
-  { name: 'Battle', link: '/battle', activeIndex: 1, selectedIndex: 0 },
-  {
-    activeIndex: 1,
-    name: 'Friends',
-    selectedIndex: 1,
-    link: '/battle/friends',
-  },
-  {
-    activeIndex: 1,
-    name: 'Random',
-    selectedIndex: 2,
-    link: '/battle/random',
-  },
-  {
-    activeIndex: 1,
-    name: 'Computer',
-    selectedIndex: 3,
-    link: '/battle/computer',
-  },
-]
-
 export default function Header() {
   const [{ isLoggedIn, user }, updateState] = useContext(CTX)
   const { id } = user
-  const [anchorEl, setAnchorEl] = useState(null)
-  const [openMenu, setOpenMenu] = useState(false)
   const [openDrawer, setOpenDrawer] = useState(false)
-  const [selectedIndex, setSelectedIndex] = useState(0)
   const [currentActiveIndex, setCurrentTabIndex] = useState(0)
 
   const theme = useTheme()
@@ -220,20 +175,10 @@ export default function Header() {
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
   const matches = useMediaQuery(theme.breakpoints.down('md'))
 
-  useEffect(() => setOpenMenu(false), [matches])
-
   const routes = useMemo(
     () => [
       { name: 'Home', link: '/', activeIndex: 0 },
-      {
-        name: 'Battle',
-        link: '/battle',
-        activeIndex: 1,
-        ariaOwns: (anchorEl) => (anchorEl ? 'simple-menu' : undefined),
-        ariaPopup: (anchorEl) => (anchorEl ? true : undefined),
-        mouseOver: (event, handleClick) => handleClick(event),
-        auth: true,
-      },
+      { name: 'Battle', link: '/battle', activeIndex: 1, auth: true },
       { name: 'Profile', link: `/profile/${id}`, activeIndex: 2, auth: true },
       { name: 'Messages', link: '/messages', activeIndex: 3, auth: true },
       { name: 'Forum', link: '/forum', activeIndex: isLoggedIn ? 4 : 1 },
@@ -246,34 +191,11 @@ export default function Header() {
   const openModal = () => updateState({ type: 'AUTH_MODAL', payload: true })
 
   useEffect(() => {
-    const routeOptions = [...menuOptions, ...routes]
-    routeOptions.forEach((route) => {
-      if (window.location.pathname === route.link) {
-        if (currentActiveIndex !== route.activeIndex) {
-          setCurrentTabIndex(route.activeIndex)
-          if (route.selectedIndex && route.selectedIndex !== selectedIndex) {
-            setSelectedIndex(route.selectedIndex)
-          }
-        }
-      }
-    })
-  }, [currentActiveIndex, selectedIndex, routes])
-
-  const handleClick = (e) => {
-    setOpenMenu(true)
-    setAnchorEl(e.currentTarget)
-  }
-
-  const handleClose = () => {
-    setAnchorEl(null)
-    setOpenMenu(false)
-  }
-
-  const handleMenuItemClick = (e, i) => {
-    setAnchorEl(null)
-    setOpenMenu(false)
-    setSelectedIndex(i)
-  }
+    const currentRoute = routes.find((route) => window.location.pathname === route.link)
+    if (currentRoute && currentActiveIndex !== currentRoute.activeIndex) {
+      setCurrentTabIndex(currentRoute.activeIndex)
+    }
+  }, [currentActiveIndex, routes])
 
   const logout = () => updateState({ type: 'LOGOUT' })
 
@@ -281,7 +203,7 @@ export default function Header() {
     <>
       <Tabs
         indicatorColor="primary"
-        value={currentActiveIndex}
+        value={isLoggedIn ? currentActiveIndex : currentActiveIndex === 0 ? 0 : 1}
         onChange={handleChange}
         className={classes.tabContainer}
       >
@@ -292,58 +214,27 @@ export default function Header() {
               component={Link}
               label={route.name}
               key={`${route}${index}`}
-              tabIndex={route.activeIndex}
-              aria-owns={route.ariaOwns && route.ariaOwns(anchorEl)}
-              aria-haspopup={route.ariaPopup && route.ariaPopup(anchorEl)}
-              onMouseOver={(e) => route.mouseOver && route.mouseOver(e, handleClick)}
+              value={route.activeIndex}
             />
           )
         )}
       </Tabs>
-      {isLoggedIn && (
+      {isLoggedIn ? (
         <NavButton
           color="primary"
           onClick={logout}
+          disableElevation
           variant="contained"
           classes={{ root: classes.button }}
           className={`${classes.button} ${classes.logout}`}
         >
           Log out
         </NavButton>
-      )}
-      {!isLoggedIn && (
+      ) : (
         <NavButton color="secondary" variant="contained" onClick={openModal}>
           Sign In
         </NavButton>
       )}
-      <BattleMenu
-        keepMounted
-        elevation={0}
-        id="simple-menu"
-        anchorEl={anchorEl}
-        onClose={handleClose}
-        style={{ zIndex: 1302 }}
-        open={Boolean(openMenu)}
-        classes={{ paper: classes.menu }}
-        MenuListProps={{ onMouseLeave: handleClose }}
-      >
-        {menuOptions.map((option, i) => (
-          <MenuItem
-            component={Link}
-            to={option.link}
-            key={option.link}
-            onClick={(e) => {
-              handleClose()
-              setCurrentTabIndex(1)
-              handleMenuItemClick(e, i)
-            }}
-            classes={{ root: classes.menuItem }}
-            selected={i === selectedIndex && currentActiveIndex === 1}
-          >
-            {option.name}
-          </MenuItem>
-        ))}
-      </BattleMenu>
     </>
   )
 
