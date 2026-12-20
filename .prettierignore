@@ -1,0 +1,5 @@
+# Environment files
+.env
+
+# React production build
+client/build/

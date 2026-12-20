@@ -64,10 +64,7 @@ const Messages = ({ props: { socketRef } }) => {
       <Grid item className={classes.friendList} xs={4}>
         {friends &&
           friends.map((friend) => (
-            <Friend
-              key={friend._id}
-              props={{ friend, handleSelectFriend }}
-            />
+            <Friend key={friend._id} props={{ friend, handleSelectFriend }} />
           ))}
       </Grid>
       <Grid item xs={8} className={classes.chatColumn}>

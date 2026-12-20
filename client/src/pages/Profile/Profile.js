@@ -238,7 +238,8 @@ const expStyles = {
 
 const Profile = () => {
   const { id } = useParams()
-  const [{ user, auth, isLoggedIn, friendRequests, lastDeletedFriendshipId }, updateState] = useContext(CTX)
+  const [{ user, auth, isLoggedIn, friendRequests, lastDeletedFriendshipId }, updateState] =
+    useContext(CTX)
   const [backgroundPosition, setBackgroundPosition] = useState(null)
   const [fetchComplete, setFetchComplete] = useState(false)
   const [friendship, setFriendship] = useState(null)
@@ -278,8 +279,7 @@ const Profile = () => {
       setFriendship(incomingFriendRequest)
     } else {
       setFriendship((current) =>
-        current?.status === 'pending' &&
-        String(current.sender?._id || current.sender) === id
+        current?.status === 'pending' && String(current.sender?._id || current.sender) === id
           ? null
           : current
       )
@@ -287,10 +287,7 @@ const Profile = () => {
   }, [incomingFriendRequest, id])
 
   useEffect(() => {
-    if (
-      lastDeletedFriendshipId &&
-      String(friendship?._id) === String(lastDeletedFriendshipId)
-    ) {
+    if (lastDeletedFriendshipId && String(friendship?._id) === String(lastDeletedFriendshipId)) {
       setFriendship(null)
     }
   }, [lastDeletedFriendshipId, friendship])
@@ -381,10 +378,11 @@ const Profile = () => {
       confirmText: 'Remove friend',
       onConfirm: async () => {
         try {
-          const { data: { friendId } } = await axios.delete(
-            `/api/user/friendships/${id}`,
-            { headers: { 'x-auth-token': auth.token } }
-          )
+          const {
+            data: { friendId },
+          } = await axios.delete(`/api/user/friendships/${id}`, {
+            headers: { 'x-auth-token': auth.token },
+          })
           setFriendship(null)
           toast.success('Friendship deleted')
           updateState({ type: 'REMOVE_FRIEND', payload: friendId })
@@ -545,7 +543,11 @@ const Profile = () => {
             onClick={() => window.location.assign(`/forum/${post._id}`)}
           >
             <Typography variant="h6">
-              <Link to={`/forum/${post._id}`} state={{ returnTo: `/profile/${id}` }} className={classes.topicLink}>
+              <Link
+                to={`/forum/${post._id}`}
+                state={{ returnTo: `/profile/${id}` }}
+                className={classes.topicLink}
+              >
                 {post.title}
               </Link>
             </Typography>

@@ -1,14 +1,7 @@
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import React, { useState } from 'react'
-import {
-  Box,
-  Button,
-  Collapse,
-  IconButton,
-  TextField,
-  Typography,
-} from '@mui/material'
+import { Box, Button, Collapse, IconButton, TextField, Typography } from '@mui/material'
 import { Add, Close, Send } from '@mui/icons-material'
 import useClasses from 'customHooks/useClasses'
 
@@ -140,9 +133,7 @@ const PostForm = ({ props: { onPostCreated, token } }) => {
           <Typography variant="h6" fontWeight="bold">
             Start a discussion
           </Typography>
-          <Typography variant="body2">
-            Have something to talk about?
-          </Typography>
+          <Typography variant="body2">Have something to talk about?</Typography>
         </Box>
 
         <IconButton
@@ -203,11 +194,7 @@ const PostForm = ({ props: { onPostCreated, token } }) => {
               variant="contained"
               className={classes.submit}
               startIcon={<Send />}
-              disabled={
-                !form.title.trim() ||
-                !form.content.trim() ||
-                submitting
-              }
+              disabled={!form.title.trim() || !form.content.trim() || submitting}
             >
               Create topic
             </Button>

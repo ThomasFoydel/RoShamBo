@@ -126,10 +126,7 @@ const BattleFriends = () => {
   }, [token])
 
   const pages = Math.ceil(friendlist.length / FRIENDS_PER_PAGE)
-  const visibleFriends = friendlist.slice(
-    (page - 1) * FRIENDS_PER_PAGE,
-    page * FRIENDS_PER_PAGE
-  )
+  const visibleFriends = friendlist.slice((page - 1) * FRIENDS_PER_PAGE, page * FRIENDS_PER_PAGE)
 
   return (
     <Grid container justifyContent="center" className={classes.battleFriends}>
@@ -153,11 +150,7 @@ const BattleFriends = () => {
       )}
       <Grid item xs={12} className={classes.friendList}>
         {visibleFriends.map(({ _id, receiver, sender }) => (
-          <Friend
-            key={_id}
-            friend={sender._id === id ? receiver : sender}
-            friendshipId={_id}
-          />
+          <Friend key={_id} friend={sender._id === id ? receiver : sender} friendshipId={_id} />
         ))}
       </Grid>
       {pages > 1 && (

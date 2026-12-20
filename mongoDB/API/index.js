@@ -60,11 +60,7 @@ const API = {
     delete: (id) => Post.findByIdAndDelete(id, { useFindAndModify: false }),
     findById: (id) => Post.findById(id).populate('author'),
     findAll: (skip = 0, limit = 20) =>
-      Post.find({})
-        .populate('author')
-        .sort({ createdAt: 'descending' })
-        .skip(skip)
-        .limit(limit),
+      Post.find({}).populate('author').sort({ createdAt: 'descending' }).skip(skip).limit(limit),
     count: () => Post.countDocuments(),
     findByAuthor: (author, skip = 0, limit = 20) =>
       Post.find({ author })

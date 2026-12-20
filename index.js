@@ -382,7 +382,6 @@ mongoose
         })
       })
     })
-
   })
   .catch((err) => console.error('database connection error: ', err))
 
