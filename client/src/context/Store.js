@@ -14,6 +14,7 @@ export function reducer(state, action) {
       localStorage.setItem('remember', !!remember)
       return {
         ...state,
+        authInitialized: true,
         friendRequests: friendRequests || [],
         lastDeletedFriendshipId: null,
         auth: { token },
@@ -30,11 +31,15 @@ export function reducer(state, action) {
       return {
         ...state,
         isLoggedIn: false,
+        authInitialized: true,
         friendRequests: [],
         lastDeletedFriendshipId: null,
         auth: { token: null },
         user: { name: '', displayEmail: '' },
       }
+
+    case 'AUTH_INITIALIZED':
+      return { ...state, authInitialized: true }
 
     case 'AUTH_MODAL':
       return { ...state, authModal: payload }

@@ -52,11 +52,10 @@ const styles = (theme) => ({
 })
 
 const App = () => {
-  const [{ isLoggedIn, auth }, updateState] = useContext(CTX)
+  const [{ isLoggedIn, auth, authInitialized }, updateState] = useContext(CTX)
   const { token } = auth
   const classes = useClasses(styles)
 
-  const [authFetchComplete, setAuthFetchComplete] = useState(false)
   const [socketLoaded, setSocketLoaded] = useState(false)
   const socketRef = useRef(null)
 
@@ -66,7 +65,6 @@ const App = () => {
     const rsbToken = localStorage.getItem('roshambo-token')
     const noToken = !rsbToken || rsbToken === 'undefined'
     if (noToken || remember === 'false') {
-      setAuthFetchComplete(true)
       return updateState({ type: 'LOGOUT' })
     }
 
@@ -74,11 +72,13 @@ const App = () => {
       try {
         const { data } = await axios.get('/api/auth/', { headers: { 'x-auth-token': rsbToken } })
         if (data?.err && !isDev() && subscribed) return updateState({ type: 'LOGOUT' })
-        if (data && subscribed) updateState({ type: 'LOGIN', payload: { ...data, remember } })
+        if (data && subscribed) {
+          updateState({ type: 'LOGIN', payload: { ...data, remember } })
+        }
       } catch ({ response }) {
-        if (!isDev()) updateState({ type: 'LOGOUT' })
+        if (subscribed && !isDev()) updateState({ type: 'LOGOUT' })
       }
-      setTimeout(() => setAuthFetchComplete(true), 100)
+      if (subscribed) updateState({ type: 'AUTH_INITIALIZED' })
     }
     fetchAuth()
 
@@ -132,13 +132,12 @@ const App = () => {
     }
   }, [token, updateState])
 
-  const loggedAndLoaded = token && isLoggedIn && socketLoaded
   const socketOrNotLoggedIn = !isLoggedIn || socketLoaded
 
   return (
     <StyledEngineProvider injectFirst>
       <ThemeProvider theme={theme}>
-        {authFetchComplete && (
+        {authInitialized && (
           <div
             style={{
               color: 'white',
@@ -153,7 +152,7 @@ const App = () => {
               <Route
                 exact
                 path="/profile/edit"
-                element={loggedAndLoaded ? <EditProfile /> : <Landing />}
+                element={!isLoggedIn ? <Landing /> : socketLoaded ? <EditProfile /> : null}
               />
               <Route
                 exact
@@ -165,22 +164,22 @@ const App = () => {
               <Route
                 exact
                 path="/messages"
-                element={loggedAndLoaded ? <Messages props={{ socketRef }} /> : <Landing />}
+                element={!isLoggedIn ? <Landing /> : socketLoaded ? <Messages props={{ socketRef }} /> : null}
               />
               <Route
                 exact
                 path="/battle/random"
-                element={loggedAndLoaded ? <RandomBattle props={{ socketRef }} /> : <Landing />}
+                element={!isLoggedIn ? <Landing /> : socketLoaded ? <RandomBattle props={{ socketRef }} /> : null}
               />
               <Route
                 exact
                 path="/battle/friends"
-                element={loggedAndLoaded ? <BattleFriends /> : <Landing />}
+                element={!isLoggedIn ? <Landing /> : socketLoaded ? <BattleFriends /> : null}
               />
               <Route
                 exact
                 path="/friendbattle/:friendshipId"
-                element={loggedAndLoaded ? <FriendBattle props={{ socketRef }} /> : <Landing />}
+                element={!isLoggedIn ? <Landing /> : socketLoaded ? <FriendBattle props={{ socketRef }} /> : null}
               />
               <Route exact path="/howto" element={<HowTo />} />
               <Route exact path="/forum" element={socketOrNotLoggedIn ? <Forum /> : <></>} />
