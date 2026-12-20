@@ -1,11 +1,12 @@
 import axios from 'axios'
-import { toast } from 'react-toastify'
-import React, { useContext, useEffect, useState } from 'react'
 import AppPagination from 'components/AppPagination/AppPagination'
 import ConfirmationDialog from 'components/ConfirmationDialog'
-import FriendRequest from './components/FriendRequest'
-import useClasses from 'customHooks/useClasses'
 import { CTX } from 'context/Store'
+import useClasses from 'customHooks/useClasses'
+import React, { useContext, useEffect, useState } from 'react'
+import { toast } from 'react-toastify'
+
+import FriendRequest from './components/FriendRequest'
 
 const REQUESTS_PER_PAGE = 5
 

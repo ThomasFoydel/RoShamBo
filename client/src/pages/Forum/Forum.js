@@ -1,12 +1,13 @@
-import axios from 'axios'
-import { toast } from 'react-toastify'
-import React, { useState, useEffect, useContext } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
 import { Avatar, Card, Typography } from '@mui/material'
+import axios from 'axios'
 import AppPagination from 'components/AppPagination/AppPagination'
-import useClasses from 'customHooks/useClasses'
-import PostForm from './components/PostForm'
 import { CTX } from 'context/Store'
+import useClasses from 'customHooks/useClasses'
+import React, { useContext, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'react-toastify'
+
+import PostForm from './components/PostForm'
 
 const styles = (theme) => ({
   forum: {

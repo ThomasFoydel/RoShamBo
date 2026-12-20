@@ -1,13 +1,14 @@
-import Webcam from 'react-webcam'
 import { Grid, Stack } from '@mui/material'
 import * as handpose from '@tensorflow-models/handpose'
-import React, { useRef, useState, useEffect } from 'react'
-import useClasses from 'customHooks/useClasses'
-import weaponImgs from 'assets/images/weapons'
-import weaponAudio from 'assets/audio/weapons'
-import themeAudio from 'assets/audio/themes'
-import robot from 'assets/images/robot.svg'
 import soundFx from 'assets/audio/fx'
+import themeAudio from 'assets/audio/themes'
+import weaponAudio from 'assets/audio/weapons'
+import robot from 'assets/images/robot.svg'
+import weaponImgs from 'assets/images/weapons'
+import useClasses from 'customHooks/useClasses'
+import React, { useEffect, useRef, useState } from 'react'
+import Webcam from 'react-webcam'
+
 import { detect } from './utils'
 
 const weapons = {

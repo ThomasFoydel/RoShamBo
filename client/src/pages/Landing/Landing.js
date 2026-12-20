@@ -1,8 +1,8 @@
-import React, { useContext } from 'react'
-import { Typography, Button } from '@mui/material'
+import { Button, Typography } from '@mui/material'
 import weaponSystem from 'assets/images/weaponsystem.png'
-import useClasses from 'customHooks/useClasses'
 import { CTX } from 'context/Store'
+import useClasses from 'customHooks/useClasses'
+import React, { useContext } from 'react'
 
 const styles = (theme) => ({
   container: {

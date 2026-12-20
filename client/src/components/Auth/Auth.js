@@ -1,12 +1,13 @@
-import axios from 'axios'
 import { Dialog } from '@mui/material'
-import { toast } from 'react-toastify'
-import { Navigate, useLocation } from 'react-router-dom'
-import React, { useState, useContext, useEffect } from 'react'
-import useClasses from 'customHooks/useClasses'
+import axios from 'axios'
 import { CTX } from 'context/Store'
-import Register from './Register'
+import useClasses from 'customHooks/useClasses'
+import React, { useContext, useEffect, useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { toast } from 'react-toastify'
+
 import Login from './Login'
+import Register from './Register'
 
 const styles = (theme) => ({
   modalBody: {

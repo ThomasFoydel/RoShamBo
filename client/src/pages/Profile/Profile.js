@@ -1,15 +1,15 @@
-import axios from 'axios'
-import { toast } from 'react-toastify'
-import { Link, useParams } from 'react-router-dom'
-import React, { useState, useEffect, useContext } from 'react'
-import { Avatar, Card, Typography, Button } from '@mui/material'
-import AppPagination from 'components/AppPagination/AppPagination'
 import { PersonAdd, PersonRemove, SportsKabaddi } from '@mui/icons-material'
+import { Avatar, Button, Card, Typography } from '@mui/material'
 import loadingblue from 'assets/images/loadingblue.gif'
-import useClasses from 'customHooks/useClasses'
-import ConfirmationDialog from 'components/ConfirmationDialog'
 import rps from 'assets/images/rps.jpeg'
+import axios from 'axios'
+import AppPagination from 'components/AppPagination/AppPagination'
+import ConfirmationDialog from 'components/ConfirmationDialog'
 import { CTX } from 'context/Store'
+import useClasses from 'customHooks/useClasses'
+import React, { useContext, useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { toast } from 'react-toastify'
 
 const styles = (theme) => ({
   profilePage: {
