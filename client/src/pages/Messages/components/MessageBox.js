@@ -6,9 +6,11 @@ import Message from './Message'
 
 const styles = () => ({
   thread: {
-    height: '325px',
+    flex: 1,
+    minHeight: 0,
     padding: '16px',
-    overflow: 'auto',
+    overflowY: 'auto',
+    overflowX: 'hidden',
   },
 })
 
