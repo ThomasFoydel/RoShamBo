@@ -261,7 +261,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
         streamcount += 1
         if (streamcount > 1) return
         setRandoStream(userVideoStream)
-        socket.emit('randombattle-connectioncomplete', { roomId, userId: id })
+        socket.emit('randombattle-connectioncomplete', { roomId })
       })
       call.on('close', () => {
         call.removeAllListeners()
@@ -309,7 +309,6 @@ const RandomBattle = ({ props: { socketRef } }) => {
       setTimeout(() => {
         socket.emit('randombattle-userchoice', {
           roomId,
-          userId: id,
           userChoice: myChoice,
         })
         setCount(null)
@@ -426,11 +425,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
   const handleReady = () => {
     myPeer.current = new Peer()
     myPeer.current.on('open', (peerId) => {
-      socket.emit('join-random-pool', {
-        peerId,
-        token: token,
-        socketId: socket.id,
-      })
+      socket.emit('join-random-pool', { peerId })
     })
     myPeer.current.on('call', function (call) {
       callState.current = call

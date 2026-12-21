@@ -1,6 +1,5 @@
 const express = require('express')
-const mongoose = require('mongoose')
-const API = require('../../mongoDB/API')
+const API = require('../../db/API')
 const auth = require('../../middleware/auth')
 
 const router = express.Router()
@@ -9,15 +8,17 @@ router.post('/', auth, async (req, res) => {
   try {
     const sender = req.tokenUser.userId
     const receiver = req.body.id
-    let senderId
-    let receiverId
-
-    try {
-      senderId = new mongoose.Types.ObjectId(sender)
-      receiverId = new mongoose.Types.ObjectId(receiver)
-    } catch (err) {
-      return res.status(404).send({ status: 'error', message: 'Invalid ID(s)' })
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    if (!uuidPattern.test(sender) || !uuidPattern.test(receiver)) {
+      return res.status(400).send({ status: 'error', message: 'Invalid ID(s)' })
     }
+    if (sender === receiver) {
+      return res
+        .status(400)
+        .send({ status: 'error', message: 'Cannot send a friend request to yourself' })
+    }
+    const senderId = sender
+    const receiverId = receiver
 
     const { users } = require('../..')
     const io = req.app.get('socketio')
@@ -25,13 +26,13 @@ router.post('/', auth, async (req, res) => {
 
     const existingFriendship = await API.friendship.findByUsers(senderId, receiverId)
     if (existingFriendship?.status === 'pending') {
-      if (existingFriendship.receiver.toString() !== sender) {
+      if (existingFriendship.receiver._id !== sender) {
         return res.status(409).send({ status: 'error', message: 'Friend request already sent' })
       }
 
       const acceptedFriendship = await API.friendship.accept(existingFriendship._id)
 
-      const originalSenderId = existingFriendship.sender.toString()
+      const originalSenderId = existingFriendship.sender._id
       const originalSenderSocket = users[originalSenderId]
 
       if (originalSenderSocket) {
@@ -51,11 +52,16 @@ router.post('/', auth, async (req, res) => {
 
     const receiverSocket = users[receiverId]
     const newFriendRequest = await API.friendship.create(senderId, receiverId)
-    io.to(receiverSocket).emit('new-friendrequest', { user, friendRequest: newFriendRequest })
+    if (receiverSocket) {
+      io.to(receiverSocket).emit('new-friendrequest', { user, friendRequest: newFriendRequest })
+    }
     return res
       .status(201)
       .send({ status: 'success', message: 'Friend request sent', newFriendRequest })
   } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).send({ status: 'error', message: 'Friend request already exists' })
+    }
     return res.status(500).send({ status: 'error', message: 'Friend request creation failed' })
   }
 })
@@ -69,17 +75,28 @@ router.put('/', auth, async (req, res) => {
       return res.status(404).send({ status: 'error', message: 'Friend request not found' })
     }
 
-    if (friendrequest.receiver._id.toString() !== userId) {
+    if (friendrequest.receiver._id !== userId) {
       return res.status(401).send({ status: 'error', message: 'Not authorized' })
     }
 
-    await API.friendship[accept ? 'accept' : 'reject'](friendshipId)
+    if (friendrequest.status !== 'pending') {
+      return res
+        .status(409)
+        .send({ status: 'error', message: 'Friend request is no longer pending' })
+    }
+
+    const updatedFriendship = await API.friendship[accept ? 'accept' : 'reject'](friendshipId)
+    if (!updatedFriendship) {
+      return res
+        .status(409)
+        .send({ status: 'error', message: 'Friend request is no longer pending' })
+    }
 
     const sender = await API.user.findById(friendrequest.sender._id)
 
     if (accept) {
       const { users } = require('../..')
-      const newFriendId = friendrequest.sender._id.toString()
+      const newFriendId = friendrequest.sender._id
       const newFriendSocket = users[newFriendId]
       if (newFriendSocket) {
         const io = req.app.get('socketio')
@@ -136,6 +153,12 @@ router.delete(
   auth,
   async ({ app, tokenUser: { userId }, params: { friendId } }, res) => {
     try {
+      const uuidPattern =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      if (!uuidPattern.test(friendId)) {
+        return res.status(400).send({ status: 'error', message: 'Invalid friend ID' })
+      }
+
       const friendship = await API.friendship.findByUsers(userId, friendId)
       if (!friendship) {
         return res.status(404).send({ status: 'error', message: 'Friendship not found' })

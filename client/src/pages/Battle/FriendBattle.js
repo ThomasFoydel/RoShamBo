@@ -285,7 +285,6 @@ const FriendBattle = ({ props: { socketRef } }) => {
     } else {
       if (!myChoice) return setCount(10)
       socket.emit('user-choice', {
-        userId: id,
         roomId: friendshipId,
         userChoice: myChoice,
       })
@@ -346,7 +345,6 @@ const FriendBattle = ({ props: { socketRef } }) => {
     e.preventDefault()
     if (!chatInput) return
     socket.emit('friendbattle-message', {
-      name,
       content: chatInput,
       roomId: friendshipId,
     })

@@ -1,130 +1,105 @@
-require('dotenv').config()
-const path = require('path')
-const multer = require('multer')
 const crypto = require('crypto')
+const { pipeline } = require('stream/promises')
 const express = require('express')
-const mongoose = require('mongoose')
-const API = require('../mongoDB/API')
+const multer = require('multer')
+const storage = require('../storage')
+const API = require('../db/API')
 const auth = require('../middleware/auth')
-const GridFsStorage = require('multer-gridfs-storage')
 
 const router = express.Router()
 
-const mongoURI = process.env.MONGO_URI
-const conn = mongoose.createConnection(mongoURI, {
-  useUnifiedTopology: true,
-  useNewUrlParser: true,
-})
-
-let gfs
-conn.once('open', () => {
-  gfs = new mongoose.mongo.GridFSBucket(conn.db, { bucketName: 'images' })
-})
-const storage = new GridFsStorage({
-  url: mongoURI,
-  options: { useUnifiedTopology: true },
-  file: (_, file) => {
-    return new Promise((resolve, reject) => {
-      crypto.randomBytes(16, (err, buf) => {
-        if (err) {
-          return reject(err)
-        }
-        const filename = buf.toString('hex') + path.extname(file.originalname)
-        const fileInfo = {
-          filename: filename,
-          bucketName: 'images',
-        }
-        resolve(fileInfo)
-      })
-    })
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5000000 },
+  fileFilter: (_, file, callback) => {
+    if (!['image/jpeg', 'image/png'].includes(file.mimetype)) {
+      return callback(new Error('Only PNG and JPEG images are supported'))
+    }
+    callback(null, true)
   },
 })
 
-const upload = multer({ storage })
+const getImageType = (buffer) => {
+  if (
+    buffer.length >= 8 &&
+    buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  )
+    return { extension: '.png', contentType: 'image/png' }
 
-const deleteImage = (id) => {
-  if (!id || id === 'undefined')
-    return res.status(400).send({ status: 'error', message: 'No image id' })
-  let _id
-  try {
-    _id = new mongoose.Types.ObjectId(id)
-  } catch (err) {
-    return res.status(400).send({ status: 'error', message: 'Invalid id' })
-  }
-  gfs.delete(_id, (err) => {
-    if (err) return res.status(500).send({ status: 'error', message: 'Image deletion error' })
-  })
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff)
+    return { extension: '.jpg', contentType: 'image/jpeg' }
+
+  return null
 }
 
-router.get('/:id', ({ params: { id } }, res) => {
-  if (!id || id === 'undefined') {
-    return res.status(400).send({ status: 'error', message: 'No image id' })
-  }
-  let _id
+router.get('/:id', async (req, res) => {
   try {
-    _id = new mongoose.Types.ObjectId(id)
-  } catch (err) {
-    return res.status(400).send({ status: 'error', message: 'Invalid id' })
+    const { id } = req.params
+
+    if (!/^[a-f0-9-]{36}\.(jpg|jpeg|png)$/i.test(id)) {
+      return res.status(400).send({ status: 'error', message: 'Invalid image id' })
+    }
+
+    const image = await storage.download(id)
+    res.set('Content-Type', image.ContentType)
+    res.set('Cache-Control', 'public, max-age=86400')
+    await pipeline(image.Body, res)
+  } catch (error) {
+    if (res.headersSent) return res.destroy(error)
+
+    if (error.name === 'NoSuchKey' || error.$metadata?.httpStatusCode === 404) {
+      return res.status(404).send({ err: 'Image not found' })
+    }
+
+    return res.status(500).send({ status: 'error', message: 'Image retrieval error' })
   }
-  gfs.find({ _id }).toArray((_, files) => {
-    if (!files || files.length === 0) return res.status(404).send({ err: 'Image not found' })
-    gfs.openDownloadStream(_id).pipe(res)
-  })
 })
 
-router.get('/', (_, res) => {
-  if (!gfs) {
-    return res.status(500).send({ status: 'error', message: 'Database error' })
-  }
-  gfs.find().toArray((_, files) => {
-    if (!files || files.length === 0) return res.status(404).send({ err: 'Image not found' })
+router.post(
+  '/',
+  auth,
+  (req, res, next) => {
+    upload.single('image')(req, res, (error) => {
+      if (!error) return next()
 
-    const f = files
-      .map((file) => {
-        if (file.contentType === 'image/png' || file.contentType === 'image/jpeg') {
-          file.isImage = true
-        } else {
-          file.isImage = false
-        }
-        return file
-      })
-      .sort((a, b) => new Date(b['uploadDate']).getTime() - new Date(a['uploadDate']).getTime())
+      if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).send({ status: 'error', message: 'Image must be 5 MB or smaller' })
+      }
 
-    return res.status(200).json({ files: f })
-  })
-})
+      return res.status(400).send({ status: 'error', message: error.message })
+    })
+  },
+  async (req, res) => {
+    if (!req.file) {
+      return res.status(400).send({ status: 'error', message: 'A PNG or JPEG image is required' })
+    }
 
-router.post('/', auth, upload.single('image'), async (req, res) => {
-  const { tokenUser, file } = req
-  const { userId } = tokenUser
-  const { id } = file
+    const imageType = getImageType(req.file.buffer)
+    if (!imageType || imageType.contentType !== req.file.mimetype) {
+      return res.status(400).send({ status: 'error', message: 'Invalid image file' })
+    }
 
-  if (file.size > 5000000) {
-    deleteImage(id)
-    return res.status(400).send({ status: 'error', message: 'File may not exceed 5mb' })
-  }
+    const { userId } = req.tokenUser
+    const id = `${crypto.randomUUID()}${imageType.extension}`
 
-  const foundUser = await API.user.findById(userId)
-  if (!foundUser) return res.status(404).send({ status: 'error', message: 'User not found' })
-  const currentPic = foundUser.profilePic
-  if (currentPic) {
-    let currentPicId
     try {
-      currentPicId = new mongoose.Types.ObjectId(currentPic)
-      gfs.delete(currentPicId, () => console.log('Image deletion failed ', currentPicId))
-    } catch (err) {
-      console.log('Invalid current image id: ', currentPic, err)
+      await storage.upload(id, req.file.buffer, imageType.contentType)
+
+      const previousProfilePic = await API.user.updateProfilePicture(userId, id)
+      if (previousProfilePic === null) {
+        await storage.delete(id)
+        return res.status(404).send({ status: 'error', message: 'User not found' })
+      }
+      if (previousProfilePic && /^[a-f0-9-]{36}\.(jpg|jpeg|png)$/i.test(previousProfilePic)) {
+        await storage.delete(previousProfilePic).catch(() => {})
+      }
+
+      return res.status(201).send({ status: 'success', message: 'Image uploaded', profilePic: id })
+    } catch (error) {
+      await storage.delete(id).catch(() => {})
+      return res.status(500).send({ status: 'error', message: 'Image upload error' })
     }
   }
-  try {
-    const updatedUser = await API.user.updateProfile(userId, { profilePic: id })
-    if (!updatedUser) {
-      return res.status(404).send({ status: 'error', message: 'User not found' })
-    }
-    return res.status(201).send({ status: 'success', message: 'Image uploaded', profilePic })
-  } catch (err) {
-    return res.status(500).send({ status: 'error', message: 'Database error' })
-  }
-})
+)
 
 module.exports = router
