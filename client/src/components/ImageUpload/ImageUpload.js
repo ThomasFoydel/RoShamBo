@@ -12,6 +12,31 @@ const ImageUpload = ({
       <DropzoneDialog
         open={show}
         filesLimit={1}
+        fullWidth
+        maxWidth="sm"
+        dialogTitle="Preview your image"
+        dialogProps={{
+          PaperProps: {
+            sx: {
+              borderRadius: 3,
+              overflow: 'hidden',
+            },
+          },
+        }}
+        previewText="Selected image"
+        previewGridProps={{
+          container: {
+            sx: {
+              justifyContent: 'center',
+              padding: 2,
+            },
+          },
+          item: {
+            sx: {
+              maxWidth: '100%',
+            },
+          },
+        }}
         onClose={toggle}
         dropzoneText={text}
         maxFileSize={5000000}

@@ -246,6 +246,7 @@ export default function Header() {
         disableBackdropTransition={!iOS}
         onOpen={() => setOpenDrawer(true)}
         classes={{ paper: classes.drawer }}
+        ModalProps={{ sx: { zIndex: theme.zIndex.appBar - 1 } }}
         onClose={() => setOpenDrawer(false)}
       >
         <ToolBarMargin />
