@@ -1,9 +1,10 @@
 require('dotenv').config()
 const cors = require('cors')
 const express = require('express')
+const http = require('http')
 const jwt = require('jsonwebtoken')
-const API = require('./mongoDB/API')
-const mongoose = require('mongoose')
+const API = require('./db/API')
+const pool = require('./db')
 const socketio = require('socket.io')
 const apiRoutes = require('./routes')
 
@@ -23,6 +24,9 @@ app.use(express.json())
 const users = {}
 let randomPool = []
 
+let expressServer
+let io
+
 const weapons = {
   rock: { beats: ['scissors', 'bird'] },
   paper: { beats: ['tree', 'rock'] },
@@ -31,15 +35,11 @@ const weapons = {
   tree: { beats: ['rock', 'scissors'] },
 }
 
-mongoose
-  .connect(process.env.MONGO_URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-    useCreateIndex: true,
-  })
+pool
+  .query('SELECT 1')
   .then(() => {
-    const expressServer = app.listen(process.env.PORT || 8000)
-    const io = socketio(expressServer, {
+    expressServer = http.createServer(app)
+    io = socketio(expressServer, {
       cors: {
         origin: allowedOrigins,
         methods: ['GET', 'POST'],
@@ -62,86 +62,82 @@ mongoose
       }
     })
 
+    app.post('/api/messages', auth, async (req, res) => {
+      const { receiver, content } = req.body || {}
+      if (!receiver || typeof receiver !== 'string' || !content || typeof content !== 'string') {
+        return res
+          .status(400)
+          .send({ status: 'error', message: 'Receiver and content are required' })
+      }
+      if (content.length > 500) {
+        return res
+          .status(400)
+          .send({ status: 'error', message: 'Content cannot exceed 500 characters' })
+      }
+      const sender = req.tokenUser.userId
+      try {
+        const message = await API.message.create(sender, receiver, content)
+        if (users[receiver]) {
+          io.to(users[receiver]).emit('chat-message-notification', message)
+          io.to(users[receiver]).emit('chat-message', message)
+        }
+        if (users[sender]) io.to(users[sender]).emit('chat-message', message)
+        return res
+          .status(201)
+          .send({ status: 'success', message: 'Message sent', messageData: message })
+      } catch (err) {
+        return res
+          .status(500)
+          .send({ status: 'error', message: 'Database is down, we are working to fix this' })
+      }
+    })
     io.on('connection', (socket) => {
-      const token = socket.handshake.query.token
-      if (!token) return console.error('no token auth denied')
+      const token = socket.handshake.auth?.token || socket.handshake.query.token
+      if (!token) return socket.disconnect(true)
+
       try {
         const decoded = jwt.verify(token, process.env.SECRET)
-        const currentTime = Date.now() / 1000
-        if (decoded.exp >= currentTime) {
-          const { userId } = decoded.tokenUser
-          socket.userId = userId
-          users[userId] = socket.id
-        }
-      } catch (err) {
-        console.error('jwt decoding error error: ', err)
+        const userId = decoded.tokenUser?.userId
+        if (!userId) return socket.disconnect(true)
+
+        socket.userId = userId
+        users[userId] = socket.id
+      } catch {
+        return socket.disconnect(true)
       }
 
-      app.post('/api/messages', auth, async (req, res) => {
-        const { receiver, content } = req.body
-        if (content.length > 500) {
-          return res
-            .status(400)
-            .send({ status: 'error', message: 'Content cannot exceed 500 characters' })
-        }
-        const sender = req.tokenUser.userId
+      socket.on('join-random-pool', async ({ peerId } = {}) => {
         try {
-          const message = await API.message.create(sender, receiver, content)
-          if (users[receiver]) {
-            io.to(users[receiver]).emit('chat-message-notification', message)
-            io.to(users[receiver]).emit('chat-message', message)
-          }
-          if (users[sender]) io.to(users[sender]).emit('chat-message', message)
-          return res
-            .status(201)
-            .send({ status: 'success', message: 'Message sent', messageData: message })
-        } catch (err) {
-          return res
-            .status(500)
-            .send({ status: 'error', message: 'Database is down, we are working to fix this' })
-        }
-      })
+          if (!socket.userId || typeof peerId !== 'string' || !peerId.trim()) return
 
-      socket.on('join-random-pool', ({ peerId, socketId, token }) => {
-        if (!token) return console.error('no token auth denied')
-
-        let userId
-        try {
-          const decoded = jwt.verify(token, process.env.SECRET)
-          const currentTime = Date.now() / 1000
-          if (decoded.exp >= currentTime) userId = decoded.tokenUser.userId
-        } catch (err) {
-          return console.error('join-random-pool error: ', err)
-        }
-
-        API.user.findById(userId).then((user) => {
+          const user = await API.user.findById(socket.userId)
           if (!user) return
+
           io.to(socket.id).emit('randombattle-pooljoined')
-          randomPool = randomPool.filter((entry) => entry.userId.toString() !== user._id.toString())
-          const newUser = {
+          randomPool = randomPool.filter((entry) => String(entry.userId) !== String(user._id))
+
+          randomPool.push({
             userId: user._id,
-            socket: socket,
-            socketId,
+            socket,
+            socketId: socket.id,
             peerId,
             name: user.name,
-          }
-          randomPool.push(newUser)
+          })
+
           if (randomPool.length > 1) {
-            /* other user in queue */
             const user1 = randomPool.shift()
             const user2 = randomPool.shift()
             const roomId = `Random${user1.userId}VS${user2.userId}`
+
             user1.socket.join(roomId)
             user2.socket.join(roomId)
 
-            function sendConnectionSignals() {
+            const sendConnectionSignals = () => {
               io.to(user2.socketId).emit('randombattle-opponentinfo', {
-                rando: {
-                  userId: user1.userId,
-                  name: user1.name,
-                },
+                rando: { userId: user1.userId, name: user1.name },
                 roomId,
               })
+
               io.to(user1.socketId).emit('randombattle-userconnect', {
                 roomId,
                 rando: {
@@ -151,267 +147,488 @@ mongoose
                 },
               })
             }
-            API.randomBattle.findByRoomId(roomId).then((foundBattle) => {
-              if (!foundBattle || foundBattle.length === 0) {
-                API.randomBattle
-                  .create(roomId, user1.userId, user2.userId)
-                  .then(() => sendConnectionSignals())
-              } else {
-                API.randomBattle
-                  .initState(roomId, user1.userId, user2.userId)
-                  .then(() => sendConnectionSignals())
-              }
+
+            const foundBattle = await API.randomBattle.findByRoomId(roomId)
+
+            if (!foundBattle) {
+              await API.randomBattle.create(roomId, user1.userId, user2.userId)
+            } else {
+              await API.randomBattle.initState(roomId, user1.userId, user2.userId)
+            }
+
+            sendConnectionSignals()
+          }
+        } catch (err) {
+          console.error('join-random-pool error:', err)
+        }
+      })
+
+      socket.on('randombattle-connectioncomplete', ({ roomId } = {}) => {
+        if (typeof roomId !== 'string' || !socket.rooms.has(roomId)) return
+
+        API.randomBattle
+          .findByRoomId(roomId)
+          .then((battle) => {
+            if (!battle || !battle.participants.map(String).includes(String(socket.userId))) return
+
+            io.to(roomId).emit('randombattle-gamebegin')
+          })
+          .catch((err) => {
+            console.error('randombattle-connectioncomplete error:', err)
+          })
+      })
+
+      socket.on('randombattle-userchoice', async ({ roomId, userChoice } = {}) => {
+        try {
+          if (typeof roomId !== 'string' || !socket.rooms.has(roomId) || !weapons[userChoice])
+            return
+
+          const battle = await API.randomBattle.findByRoomId(roomId)
+          if (
+            !battle ||
+            !battle.participants.map(String).includes(String(socket.userId)) ||
+            !battle.gameState.gameRunning
+          )
+            return
+
+          const result = await API.randomBattle.throwChoice(
+            roomId,
+            socket.userId,
+            userChoice,
+            battle.gameState.round
+          )
+          if (!result) return
+
+          const { gameState } = result
+          const roundChoices = gameState.choices[gameState.round]
+          const userIds = Object.keys(roundChoices)
+
+          if (userIds.length !== 2) return
+
+          const [user1, user2] = userIds
+          const user1Choice = roundChoices[user1]
+          const user2Choice = roundChoices[user2]
+          const user1Weapon = weapons[user1Choice]
+          const user2Weapon = weapons[user2Choice]
+
+          if (!user1Weapon || !user2Weapon) return
+
+          const outcome = async (winner, loser) => {
+            if (!winner && !loser) {
+              const updated = await API.randomBattle.roundTie(roomId, Number(gameState.round))
+              if (!updated) return
+
+              io.to(roomId).emit('randombattle-roundoutcome', {
+                tie: true,
+                tieWeapon: user1Choice,
+              })
+              return
+            }
+
+            const damage = 20
+            const gameOver = gameState[loser] - damage <= 0
+            const health = Math.max(0, gameState[loser] - damage)
+            const updated = await API.randomBattle.roundOutcome(
+              roomId,
+              loser,
+              health,
+              Number(gameState.round),
+              gameOver
+            )
+            if (!updated) return
+
+            if (gameOver) await API.user.incExp(winner, 5)
+
+            io.to(roomId).emit('randombattle-roundoutcome', {
+              winner,
+              loser,
+              newState: updated.gameState,
+              gameOver,
+              [user1]: user1Choice,
+              [user2]: user2Choice,
             })
           }
-        })
-      })
 
-      socket.on('randombattle-connectioncomplete', ({ roomId }) => {
-        /* both users have connected via peerjs, send begin signal */
-        io.to(roomId).emit('randombattle-gamebegin')
-      })
-
-      socket.on('randombattle-userchoice', ({ roomId, userId, userChoice }) => {
-        API.randomBattle.findByRoomId(roomId).then(({ gameState }) => {
-          API.randomBattle
-            .throwChoice(roomId, userId, userChoice, gameState.round)
-            .then(({ gameState }) => {
-              const roundChoices = gameState.choices[gameState.round]
-              const userIds = Object.keys(roundChoices)
-
-              if (userIds.length === 2) {
-                const [user1, user2] = userIds
-                const user1Choice = roundChoices[user1]
-                const user2Choice = roundChoices[user2]
-                const user1Weapon = weapons[user1Choice]
-                const user2Weapon = weapons[user2Choice]
-
-                function outcome(winner, loser, damage) {
-                  if (!winner && !loser) {
-                    return API.randomBattle.roundTie(roomId).then(() => {
-                      io.to(roomId).emit('randombattle-roundoutcome', {
-                        tie: true,
-                        tieWeapon: user1Choice,
-                      })
-                    })
-                  }
-
-                  const gameOver = gameState[loser] - damage <= 0
-
-                  const losersNewHealth =
-                    gameState[loser] - damage > 0 ? gameState[loser] - damage : 0
-
-                  API.randomBattle
-                    .roundOutcome(roomId, loser, losersNewHealth, Number(gameState.round), gameOver)
-                    .then(async (updated) => {
-                      if (updated.gameState.gameOver) await API.user.incExp(winner, 5)
-
-                      io.to(roomId).emit('randombattle-roundoutcome', {
-                        winner,
-                        loser,
-                        newState: updated.gameState,
-                        gameOver,
-                        [user1]: user1Choice,
-                        [user2]: user2Choice,
-                      })
-                    })
-                }
-
-                if (user1Weapon.beats.includes(user2Choice)) {
-                  /* user1 wins this round */
-                  outcome(user1, user2, 20)
-                } else if (user2Weapon.beats.includes(user1Choice)) {
-                  /* user2 wins this round */
-                  outcome(user2, user1, 20)
-                } else {
-                  /* tie round */
-                  outcome(null, null, 0)
-                }
-              }
-            })
-        })
-      })
-
-      socket.on('randombattle-message', ({ content, name, roomId }) => {
-        io.to(roomId).emit('randombattle-message', { content, name })
-      })
-
-      socket.on('leave-randomroom', (roomId) => {
-        socket.to(roomId).emit('rando-left-the-building')
-        socket.leave(roomId)
-      })
-
-      socket.on('randombattle-playagain', (roomId) => {
-        const roomCount = io.sockets.adapter.rooms.get(roomId).size
-        if (roomCount === 2) {
-          API.randomBattle.findByRoomId(roomId).then(({ participants, gameState: { round } }) => {
-            if (round !== 0) {
-              API.randomBattle
-                .initState(roomId, participants[0], participants[1])
-                .then(() => io.to(roomId).emit('randombattle-gamebegin'))
-            }
-          })
+          if (user1Weapon.beats.includes(user2Choice)) {
+            await outcome(user1, user2)
+          } else if (user2Weapon.beats.includes(user1Choice)) {
+            await outcome(user2, user1)
+          } else {
+            await outcome(null, null)
+          }
+        } catch (err) {
+          console.error('randombattle-userchoice error:', err)
         }
       })
 
-      socket.on('play-again', (roomId) => {
-        const roomCount = io.sockets.adapter.rooms.get(roomId).size
-        if (roomCount === 2) {
-          API.friendship.findById(roomId).then(({ participants, gameState: { round } }) => {
-            if (round !== 0) {
-              API.friendship.battle
-                .initState(roomId, participants[0], participants[1])
-                .then(() => io.to(roomId).emit('game-begin'))
-            }
+      socket.on('randombattle-message', async ({ content, roomId } = {}) => {
+        try {
+          if (
+            typeof content !== 'string' ||
+            !content.trim() ||
+            content.length > 500 ||
+            typeof roomId !== 'string' ||
+            !socket.rooms.has(roomId)
+          )
+            return
+
+          const battle = await API.randomBattle.findByRoomId(roomId)
+          if (!battle || !battle.participants.map(String).includes(String(socket.userId))) return
+
+          const user = await API.user.findById(socket.userId)
+          if (!user) return
+
+          io.to(roomId).emit('randombattle-message', {
+            content: content.trim(),
+            name: user.name,
           })
+        } catch (err) {
+          console.error('randombattle-message error:', err)
         }
       })
 
-      socket.on('leave-room', (roomId) => socket.leave(roomId))
+      socket.on('leave-randomroom', async (roomId) => {
+        try {
+          if (typeof roomId !== 'string' || !socket.rooms.has(roomId)) return
 
-      socket.on('friendbattle-message', ({ content, name, roomId }) => {
-        io.to(roomId).emit('friendbattle-message', { content, name })
+          const battle = await API.randomBattle.findByRoomId(roomId)
+          if (!battle || !battle.participants.map(String).includes(String(socket.userId))) return
+
+          socket.to(roomId).emit('rando-left-the-building')
+          socket.leave(roomId)
+        } catch (err) {
+          console.error('leave-randomroom error:', err)
+        }
       })
 
-      socket.on('join-room', ({ roomId, mySocketId, peerId }) => {
-        if (!socket.userId) return
+      socket.on('randombattle-playagain', async (roomId) => {
+        try {
+          if (typeof roomId !== 'string' || !socket.rooms.has(roomId)) return
 
-        socket.join(roomId)
-        socket.to(roomId).emit('user-connected', { mySocketId, userId: peerId })
+          const roomCount = io.sockets.adapter.rooms.get(roomId)?.size ?? 0
+          if (roomCount !== 2) return
 
-        const roomCount = io.sockets.adapter.rooms.get(roomId).size
+          const restarted = await API.randomBattle.restart(roomId, socket.userId)
+          if (!restarted) return
 
-        API.friendship.findById(roomId).then((friendship) => {
+          io.to(roomId).emit('randombattle-gamebegin')
+        } catch (err) {
+          console.error('randombattle-playagain error:', err)
+        }
+      })
+
+      socket.on('play-again', async (roomId) => {
+        try {
+          if (typeof roomId !== 'string' || !socket.rooms.has(roomId)) return
+
+          const roomCount = io.sockets.adapter.rooms.get(roomId)?.size ?? 0
+          if (roomCount !== 2) return
+
+          const restarted = await API.friendship.battle.restart(roomId, socket.userId)
+          if (!restarted) return
+
+          io.to(roomId).emit('game-begin')
+        } catch (err) {
+          console.error('play-again error:', err)
+        }
+      })
+
+      socket.on('leave-room', async (roomId) => {
+        try {
+          if (typeof roomId !== 'string' || !socket.rooms.has(roomId)) return
+
+          const friendship = await API.friendship.findById(roomId)
+          if (
+            !friendship ||
+            friendship.status !== 'accepted' ||
+            !friendship.participants.map(String).includes(String(socket.userId))
+          )
+            return
+
+          socket.leave(roomId)
+        } catch (err) {
+          console.error('leave-room error:', err)
+        }
+      })
+
+      socket.on('friendbattle-message', async ({ content, roomId } = {}) => {
+        try {
+          if (
+            typeof content !== 'string' ||
+            !content.trim() ||
+            content.length > 500 ||
+            typeof roomId !== 'string' ||
+            !socket.rooms.has(roomId)
+          )
+            return
+
+          const friendship = await API.friendship.findById(roomId)
+          if (
+            !friendship ||
+            friendship.status !== 'accepted' ||
+            !friendship.participants.map(String).includes(String(socket.userId))
+          )
+            return
+
+          const sender =
+            String(socket.userId) === String(friendship.sender._id)
+              ? friendship.sender
+              : friendship.receiver
+
+          io.to(roomId).emit('friendbattle-message', {
+            content: content.trim(),
+            name: sender.name,
+          })
+        } catch (err) {
+          console.error('friendbattle-message error:', err)
+        }
+      })
+
+      socket.on('join-room', async ({ roomId, mySocketId, peerId } = {}) => {
+        try {
+          if (!socket.userId || typeof roomId !== 'string') return
+          if (mySocketId !== socket.id || typeof peerId !== 'string') return
+
+          const friendship = await API.friendship.findById(roomId)
           if (!friendship || friendship.status !== 'accepted') return
 
-          const userId = socket.userId.toString()
-          const participants = friendship.participants.map((participant) =>
-            participant.toString()
-          )
+          const userId = String(socket.userId)
+          const participants = friendship.participants.map(String)
           if (!participants.includes(userId)) return
 
-          const isSender = friendship.sender._id.toString() === userId
-          const friend = isSender ? friendship.receiver : friendship.sender
-          const friendSocketId = users[friend._id.toString()]
-          const friendSocket = io.sockets.sockets.get(friendSocketId)
+          const friendId = participants.find((id) => id !== userId)
+          if (!friendId) return
 
-          if (!friendSocket) return
+          const gameState = friendship.gameState
+          if (
+            !gameState ||
+            typeof gameState.round !== 'number' ||
+            !gameState.choices ||
+            gameState[userId] === undefined ||
+            gameState[friendId] === undefined
+          ) {
+            await API.friendship.battle.initState(roomId, participants[0], participants[1])
+          }
 
-          const isInBattle = [...friendSocket.rooms].some(
-            (room) => room !== friendSocket.id
-          )
-          if (isInBattle) return
+          const alreadyJoined = socket.rooms.has(roomId)
+          if (!alreadyJoined) socket.join(roomId)
 
-          io.to(friendSocketId).emit('friendbattle-request', {
-            challengerName: isSender ? friendship.sender.name : friendship.receiver.name,
-            friendshipId: roomId,
-          })
-        }).catch((err) => console.error('friendbattle-request error:', err))
-        if (roomCount === 2) {
-          API.friendship.findById(roomId).then((foundFriendship) => {
-            if (foundFriendship.gameState.gameRunning) {
-              io.to(socket.id).emit('game-resume', foundFriendship.gameState)
+          const roomCount = io.sockets.adapter.rooms.get(roomId)?.size ?? 0
+
+          if (!alreadyJoined) {
+            socket.to(roomId).emit('user-connected', { mySocketId, userId: peerId })
+          }
+
+          if (roomCount === 2) {
+            const current = await API.friendship.battle.getState(roomId)
+            if (!current) return
+
+            if (current.gameState.gameRunning) {
+              io.to(socket.id).emit('game-resume', current.gameState)
             } else {
-              API.friendship.battle.start(roomId).then(() => io.to(roomId).emit('game-begin'))
+              await API.friendship.battle.start(roomId)
+              io.to(roomId).emit('game-begin')
             }
-          })
-        } else {
-          API.friendship
-            .findById(roomId)
-            .then(({ participants }) =>
-              API.friendship.battle.initState(roomId, participants[0], participants[1])
-            )
+          } else {
+            const friendSocketId = users[friendId]
+            const friendSocket = io.sockets.sockets.get(friendSocketId)
+
+            if (friendSocket && !friendSocket.rooms.has(roomId)) {
+              const isInBattle = [...friendSocket.rooms].some((room) => room !== friendSocket.id)
+
+              if (!isInBattle) {
+                const isSender = String(friendship.sender._id) === userId
+                io.to(friendSocketId).emit('friendbattle-request', {
+                  challengerName: isSender ? friendship.sender.name : friendship.receiver.name,
+                  friendshipId: roomId,
+                })
+              }
+            }
+          }
+        } catch (err) {
+          console.error('join-room error:', err)
         }
-
-        socket.on('user-choice', ({ roomId, userId, userChoice }) => {
-          API.friendship.battle.getState(roomId).then(({ gameState }) => {
-            API.friendship.battle
-              .throwChoice(roomId, userId, userChoice, gameState.round)
-              .then(({ gameState }) => {
-                const roundChoices = gameState.choices[gameState.round]
-                const userIds = Object.keys(roundChoices)
-                if (userIds.length === 2) {
-                  const [user1, user2] = userIds
-                  const user1Choice = roundChoices[user1]
-                  const user2Choice = roundChoices[user2]
-                  const user1Weapon = weapons[user1Choice]
-                  const user2Weapon = weapons[user2Choice]
-
-                  function outcome(winner, loser, damage) {
-                    if (!winner && !loser) {
-                      return API.friendship.battle.roundTie(roomId).then(() => {
-                        io.to(roomId).emit('round-outcome', {
-                          tie: true,
-                          tieWeapon: user1Choice,
-                        })
-                      })
-                    }
-
-                    const gameOver = gameState[loser] - damage <= 0
-
-                    const losersNewHealth =
-                      gameState[loser] - damage > 0 ? gameState[loser] - damage : 0
-
-                    API.friendship.battle
-                      .roundOutcome(
-                        roomId,
-                        loser,
-                        losersNewHealth,
-                        Number(gameState.round),
-                        gameOver
-                      )
-                      .then(async (updated) => {
-                        if (updated.gameState.gameOver) await API.user.incExp(winner, 10)
-
-                        io.to(roomId).emit('round-outcome', {
-                          winner,
-                          loser,
-                          newState: updated.gameState,
-                          gameOver,
-                          [user1]: user1Choice,
-                          [user2]: user2Choice,
-                        })
-                      })
-                  }
-
-                  if (user1Weapon.beats.includes(user2Choice)) {
-                    /* user1 wins this round */
-                    outcome(user1, user2, 20)
-                  } else if (user2Weapon.beats.includes(user1Choice)) {
-                    /* user2 wins this round */
-                    outcome(user2, user1, 20)
-                  } else {
-                    /* tie round */
-                    outcome(null, null, 0)
-                  }
-                }
-              })
-          })
-        })
-
-        socket.on('disconnect-room', (id) => socket.to(roomId).emit('user-disconnected', id))
-
-        socket.on('disconnect', () => {
-          socket.to(roomId).emit('user-disconnected', socket.userId)
-          delete users[socket.userId]
-        })
       })
 
-      socket.on('disconnect', () => delete users[socket.userId])
+      socket.on('user-choice', async ({ roomId, userChoice } = {}) => {
+        try {
+          if (typeof roomId !== 'string' || !socket.rooms.has(roomId) || !weapons[userChoice])
+            return
 
-      socket.on('sending-signal', ({ newUser, callerId, signal }) => {
-        io.to(newUser).emit('user-joined', { callerId, signal })
+          const userId = socket.userId
+          const friendship = await API.friendship.findById(roomId)
+
+          if (
+            !friendship ||
+            friendship.status !== 'accepted' ||
+            !friendship.participants.map(String).includes(String(userId))
+          )
+            return
+
+          const current = await API.friendship.battle.getState(roomId)
+          if (!current || !current.gameState.gameRunning) return
+
+          const result = await API.friendship.battle.throwChoice(
+            roomId,
+            userId,
+            userChoice,
+            current.gameState.round
+          )
+          if (!result) return
+
+          const { gameState } = result
+          const roundChoices = gameState.choices[gameState.round]
+          const userIds = Object.keys(roundChoices)
+          if (userIds.length !== 2) return
+
+          const [user1, user2] = userIds
+          const user1Choice = roundChoices[user1]
+          const user2Choice = roundChoices[user2]
+          const user1Weapon = weapons[user1Choice]
+          const user2Weapon = weapons[user2Choice]
+
+          if (!user1Weapon || !user2Weapon) return
+
+          if (user1Weapon.beats.includes(user2Choice)) {
+            const winner = user1
+            const loser = user2
+            const damage = 20
+            const gameOver = gameState[loser] - damage <= 0
+            const health = Math.max(0, gameState[loser] - damage)
+            const updated = await API.friendship.battle.roundOutcome(
+              roomId,
+              loser,
+              health,
+              Number(gameState.round),
+              gameOver
+            )
+            if (!updated) return
+            if (gameOver) await API.user.incExp(winner, 10)
+            io.to(roomId).emit('round-outcome', {
+              winner,
+              loser,
+              newState: updated.gameState,
+              gameOver,
+              [user1]: user1Choice,
+              [user2]: user2Choice,
+            })
+          } else if (user2Weapon.beats.includes(user1Choice)) {
+            const winner = user2
+            const loser = user1
+            const damage = 20
+            const gameOver = gameState[loser] - damage <= 0
+            const health = Math.max(0, gameState[loser] - damage)
+            const updated = await API.friendship.battle.roundOutcome(
+              roomId,
+              loser,
+              health,
+              Number(gameState.round),
+              gameOver
+            )
+            if (!updated) return
+            if (gameOver) await API.user.incExp(winner, 10)
+            io.to(roomId).emit('round-outcome', {
+              winner,
+              loser,
+              newState: updated.gameState,
+              gameOver,
+              [user1]: user1Choice,
+              [user2]: user2Choice,
+            })
+          } else {
+            const updated = await API.friendship.battle.roundTie(roomId, Number(gameState.round))
+            if (!updated) return
+            io.to(roomId).emit('round-outcome', {
+              tie: true,
+              tieWeapon: user1Choice,
+            })
+          }
+        } catch (err) {
+          console.error('friendship user-choice error:', err)
+        }
       })
 
-      socket.on('returning signal', ({ callerId, signal, returningPeer }) => {
-        io.to(callerId).emit('receiving returned signal', {
-          signal,
-          id: socket.id,
-          returningPeer,
-        })
+      socket.on('disconnect-room', async (socketId) => {
+        if (socketId !== socket.id) return
+
+        for (const roomId of [...socket.rooms]) {
+          if (roomId === socket.id) continue
+
+          try {
+            const friendship = await API.friendship.findById(roomId)
+            if (
+              friendship &&
+              friendship.status === 'accepted' &&
+              friendship.participants.map(String).includes(String(socket.userId))
+            ) {
+              socket.to(roomId).emit('user-disconnected')
+            }
+
+            socket.leave(roomId)
+          } catch (err) {
+            console.error('disconnect-room error:', err)
+          }
+        }
+      })
+
+      socket.on('disconnecting', async () => {
+        for (const roomId of socket.rooms) {
+          if (roomId === socket.id) continue
+
+          try {
+            const battle = await API.randomBattle.findByRoomId(roomId)
+
+            if (battle && battle.participants.map(String).includes(String(socket.userId))) {
+              socket.to(roomId).emit('rando-left-the-building')
+            }
+          } catch (err) {
+            console.error('disconnecting error:', err)
+          }
+        }
+      })
+
+      socket.on('disconnect', () => {
+        if (users[socket.userId] === socket.id) delete users[socket.userId]
+
+        randomPool = randomPool.filter((entry) => entry.socketId !== socket.id)
       })
     })
+
+    expressServer.on('error', (err) => {
+      console.error('HTTP server error:', err)
+      shutdown('HTTP server error', 1)
+    })
+
+    expressServer.listen(process.env.PORT || 8000)
   })
-  .catch((err) => console.error('database connection error: ', err))
+  .catch((err) => {
+    console.error('PostgreSQL connection error:', err)
+    shutdown('PostgreSQL connection error', 1)
+  })
+
+let shuttingDown = false
+
+const shutdown = async (signal, exitCode = 0) => {
+  if (shuttingDown) return
+  shuttingDown = true
+  console.log(`${signal} received; shutting down`)
+
+  try {
+    if (io) {
+      await new Promise((resolve) => io.close(resolve))
+    } else if (expressServer) {
+      await new Promise((resolve) => expressServer.close(resolve))
+    }
+
+    await pool.end()
+    process.exit(exitCode)
+  } catch (err) {
+    console.error('Graceful shutdown failed:', err)
+    process.exit(1)
+  }
+}
+
+process.once('SIGINT', () => shutdown('SIGINT'))
+process.once('SIGTERM', () => shutdown('SIGTERM'))
 
 module.exports = { users, randomPool }

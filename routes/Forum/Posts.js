@@ -1,5 +1,5 @@
 const express = require('express')
-const API = require('../../mongoDB/API')
+const API = require('../../db/API')
 const auth = require('../../middleware/auth')
 
 const router = express.Router()
@@ -86,7 +86,6 @@ router.delete('/:postId', auth, async (req, res) => {
     if (foundPost.author._id.toString() !== userId) {
       return res.status(401).send({ status: 'error', message: 'Not authorized' })
     }
-    await API.comment.deleteByPostId(foundPost._id)
     const deletedPost = await API.post.delete(postId)
     if (!deletedPost) {
       return res.status(501).send({ status: 'error', message: 'Post deletion failed' })

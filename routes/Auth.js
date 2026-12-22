@@ -1,7 +1,7 @@
 const express = require('express')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
-const API = require('../mongoDB/API')
+const API = require('../db/API')
 const auth = require('../middleware/auth')
 
 const router = express.Router()
@@ -82,7 +82,7 @@ router.post('/register', async (req, res) => {
     const hasedPassword = await bcrypt.hash(password, salt)
     const user = await API.user.create({ email, name, password: hasedPassword })
     const token = makeToken(user)
-    return sendUser(res, 'Registration successful', user._doc, token, [])
+    return sendUser(res, 'Registration successful', user, token, [])
   } catch (err) {
     return res
       .status(500)

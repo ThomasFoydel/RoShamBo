@@ -17,7 +17,7 @@
 
 <h2>Description</h2>
 <p>
-Built in MERN stack with tensor-flow, WebRTC, socketIO, and Material UI. Users can battle a computer, friends, or random users in a rock paper scissors fight to the death, using their webcams and hand gestures to select weapons. The Fingerpose package, built on top of tensor-flow's <a href='https://github.com/tensorflow/tfjs-models/tree/master/handpose'>Handpose model</a>, is used to determine the user's hand gesture based on snapshots from their webcam stream. Authentication is JWT based and the front-end state management relies on React's context API.  
+Built with React, Express, PostgreSQL, Neon Object Storage, TensorFlow, WebRTC, Socket.IO, and Material UI. Users can battle a computer, friends, or random users in a rock paper scissors fight to the death, using their webcams and hand gestures to select weapons. The Fingerpose package, built on top of tensor-flow's <a href='https://github.com/tensorflow/tfjs-models/tree/master/handpose'>Handpose model</a>, is used to determine the user's hand gesture based on snapshots from their webcam stream. Authentication is JWT based and the front-end state management relies on React's context API.  
 </p>
 <p>While researching tensor-flow I came across a crazy cool <a href='https://www.youtube.com/watch?v=WajtPtLAg-o'>video</a> / <a href='https://github.com/nicknochnack/CustomGestureRecognition'>demo</a> by Nicholas Renotte which detects hand poses and draws a canvas animation over the user's webcam. Inspired by Renotte's project, and using the same technique to detect gestures, I built some of my own handposes, and a social media/video-chat/websocket game based around using this as the player's controller.</p>
 <p>This is just a game, and currently there are limitations to the handpose model (detects only one hand), but the possible future use of machine learning and hand gestures for user interface controls (and maybe even things like sign language detection) is extremely exciting.</p>
@@ -28,7 +28,17 @@ Built in MERN stack with tensor-flow, WebRTC, socketIO, and Material UI. Users c
 
     npm run install-all
 
-<p>Also needed is a .env file in the root directory with a MONGO_URI property set to a mongoDB connection string and SECRET property set to whatever you want your secret to be- any long, random string will do.</p>
+<p>Create a .env file in the project root with the following variables:</p>
+<ul>
+<li><code>DATABASE_URL</code>: Neon PostgreSQL connection string</li>
+<li><code>SECRET</code>: A long, random string used for JWT signing</li>
+<li><code>CLIENT_URL</code>: Frontend URL, such as http://localhost:3000</li>
+<li><code>AWS_ENDPOINT_URL_S3</code>: Neon Object Storage S3 endpoint</li>
+<li><code>AWS_ACCESS_KEY_ID</code>: Neon Object Storage access key</li>
+<li><code>AWS_SECRET_ACCESS_KEY</code>: Neon Object Storage secret key</li>
+<li><code>AWS_REGION</code>: Neon Object Storage region</li>
+</ul>
+<p>Create a bucket named <code>roshambo</code> in Neon Object Storage. The application uses it for uploaded profile images.</p>
 <p>To run the project locally use the command<p>
 
     npm run dev
