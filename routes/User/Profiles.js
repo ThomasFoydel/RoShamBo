@@ -79,16 +79,40 @@ router.put('/', auth, async (req, res) => {
       return res.status(400).send({ status: 'error', message: 'Invalid profile update' })
     }
 
-    if (
-      ('name' in update &&
-        (typeof update.name !== 'string' || update.name.length < 5 || update.name.length > 10)) ||
-      ('displayEmail' in update &&
-        (typeof update.displayEmail !== 'string' ||
-          !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(update.displayEmail))) ||
-      ('bio' in update && (typeof update.bio !== 'string' || update.bio.length > 199)) ||
-      ('profilePic' in update && typeof update.profilePic !== 'string')
+    const errors = {}
+
+    if ('name' in update && typeof update.name !== 'string') {
+      errors.name = 'Name must be text.'
+    } else if ('name' in update && (update.name.length < 5 || update.name.length > 10)) {
+      errors.name = 'Name must be between 5 and 10 characters.'
+    }
+
+    if ('displayEmail' in update && typeof update.displayEmail !== 'string') {
+      errors.displayEmail = 'Display email must be text.'
+    } else if (
+      'displayEmail' in update &&
+      update.displayEmail.length > 0 &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(update.displayEmail)
     ) {
-      return res.status(400).send({ status: 'error', message: 'Invalid profile field value' })
+      errors.displayEmail = 'Enter a valid email address.'
+    }
+
+    if ('bio' in update && typeof update.bio !== 'string') {
+      errors.bio = 'Bio must be text.'
+    } else if ('bio' in update && update.bio.length > 199) {
+      errors.bio = 'Bio must be 199 characters or fewer.'
+    }
+
+    if ('profilePic' in update && typeof update.profilePic !== 'string') {
+      errors.profilePic = 'Invalid profile picture.'
+    }
+
+    if (Object.keys(errors).length) {
+      return res.status(400).send({
+        status: 'error',
+        message: 'Please correct the highlighted fields.',
+        errors,
+      })
     }
 
     const user = await API.user.updateProfile(userId, update)
