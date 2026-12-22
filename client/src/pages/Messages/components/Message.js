@@ -1,6 +1,6 @@
-import { Link } from 'react-router-dom'
-import { Stack, Avatar, Typography } from '@mui/material'
+import { Avatar, Stack, Typography } from '@mui/material'
 import useClasses from 'customHooks/useClasses'
+import { Link } from 'react-router-dom'
 
 const styles = (theme) => ({
   message: {

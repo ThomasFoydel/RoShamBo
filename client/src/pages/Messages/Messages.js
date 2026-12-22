@@ -1,11 +1,12 @@
 import { Grid, Stack, Typography } from '@mui/material'
-import React, { useContext } from 'react'
+import { CTX } from 'context/Store'
 import useClasses from 'customHooks/useClasses'
-import MessageBox from './components/MessageBox'
+import React, { useContext } from 'react'
+import { Link } from 'react-router-dom'
+
 import ChatBox from './components/ChatBox'
 import Friend from './components/Friend'
-import { CTX } from 'context/Store'
-import { Link } from 'react-router-dom'
+import MessageBox from './components/MessageBox'
 
 const styles = (theme) => ({
   messages: {

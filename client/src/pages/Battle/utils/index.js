@@ -1,4 +1,5 @@
 import * as fp from 'fingerpose'
+
 import gestures from '../gestures'
 
 const GE = new fp.GestureEstimator(Object.values(gestures))
