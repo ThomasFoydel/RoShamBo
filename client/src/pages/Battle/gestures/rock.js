@@ -2,14 +2,15 @@ import { Finger, FingerCurl, FingerDirection, GestureDescription } from 'fingerp
 
 export const rockGesture = new GestureDescription('rock')
 
-for (let finger of [Finger.Index, Finger.Middle, Finger.Ring, Finger.Pinky]) {
-  rockGesture.addCurl(finger, FingerCurl.NoCurl, -0.2)
+for (let finger of [Finger.Index, Finger.Middle, Finger.Ring]) {
+  rockGesture.addCurl(finger, FingerCurl.NoCurl, -1)
   rockGesture.addCurl(finger, FingerCurl.FullCurl, 0.75)
 }
 
-rockGesture.addCurl(Finger.Index, FingerCurl.NoCurl, -1)
-rockGesture.addCurl(Finger.Pinky, FingerCurl.NoCurl, -1)
-rockGesture.addCurl(Finger.Middle, FingerCurl.NoCurl, -1)
+rockGesture.addCurl(Finger.Pinky, FingerCurl.FullCurl, 2)
+rockGesture.addCurl(Finger.Pinky, FingerCurl.HalfCurl, -1)
+rockGesture.addCurl(Finger.Pinky, FingerCurl.NoCurl, -2)
+
 rockGesture.addCurl(Finger.Thumb, FingerCurl.HalfCurl, 1)
 rockGesture.addCurl(Finger.Thumb, FingerCurl.FullCurl, 1.2)
 rockGesture.addDirection(Finger.Middle, FingerDirection.VerticalUp, 1)

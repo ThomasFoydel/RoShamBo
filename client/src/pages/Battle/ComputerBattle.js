@@ -404,7 +404,11 @@ function ComputerBattle() {
         <Grid item xs={12} sm={6} md={5} lg={5}>
           <Stack direction="column" justify="space-between" className={classes.userSection}>
             <div className={classes.webcamSection}>
-              <Webcam className={classes.webcam} ref={webcamRef} />
+              <Webcam
+                className={classes.webcam}
+                ref={webcamRef}
+                videoConstraints={{ width: 640, height: 480 }}
+              />
               <p className={classes.countDown}>{timer}</p>
             </div>
             <div className={classes.healthbarContainer}>
