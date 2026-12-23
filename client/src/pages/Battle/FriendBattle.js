@@ -598,6 +598,7 @@ const FriendBattle = ({ props: { socketRef } }) => {
                   <Webcam
                     audio
                     muted
+                    videoConstraints={{ width: 640, height: 480 }}
                     ref={myCamRef}
                     className={classes.myVideo}
                     onUserMedia={handleUserMedia}
