@@ -89,7 +89,7 @@ const Login = ({ props: { handleAuth, setAuthPage, formState, setFormState, clas
         </Typography>
         <Typography>
           Need an account?{' '}
-          <button className={classes.switch} onClick={() => setAuthPage('register')}>
+          <button type="button" className={classes.switch} onClick={() => setAuthPage('register')}>
             Sign Up
           </button>
         </Typography>
