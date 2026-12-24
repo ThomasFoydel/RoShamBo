@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 const styles = () => ({
   video: {
     width: '100%',
+    aspectRatio: '4 / 3',
     display: 'block',
     minWidth: '100%',
     maxHeight: '100%',

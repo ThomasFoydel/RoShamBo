@@ -1,6 +1,5 @@
 import { Mic, MicOff, PlayArrow, Stop } from '@mui/icons-material'
 import { Grid, Stack, Typography } from '@mui/material'
-import * as handpose from '@tensorflow-models/handpose'
 import soundFx from 'assets/audio/fx'
 import weaponAudio from 'assets/audio/weapons'
 import weaponImgs from 'assets/images/weapons'
@@ -15,7 +14,7 @@ import { toast } from 'react-toastify'
 import Webcam from 'react-webcam'
 import { playSound } from 'utils/utils'
 
-import { detect } from './utils'
+import { detect, loadHandPoseModel } from './utils'
 import Video from './Video'
 
 const styles = (theme) => ({
@@ -370,7 +369,7 @@ const FriendBattle = ({ props: { socketRef } }) => {
 
   const handleUserMedia = (stream) => {
     async function loadHandPose() {
-      const net = await handpose.load()
+      const net = await loadHandPoseModel()
       setHandPoseNet(net)
     }
     loadHandPose()
@@ -638,6 +637,8 @@ const FriendBattle = ({ props: { socketRef } }) => {
       <video
         loop
         autoPlay
+        muted
+        playsInline
         ref={blueCubeRef}
         style={{ visibility: 'hidden', zIndex: '-1', position: 'absolute' }}
       >

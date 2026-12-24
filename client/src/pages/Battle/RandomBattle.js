@@ -1,6 +1,5 @@
 import { Mic, MicOff, PlayArrow, Stop } from '@mui/icons-material'
 import { Grid, Stack, Typography } from '@mui/material'
-import * as handpose from '@tensorflow-models/handpose'
 import soundFx from 'assets/audio/fx'
 import weaponAudio from 'assets/audio/weapons'
 import weaponImgs from 'assets/images/weapons'
@@ -14,7 +13,7 @@ import { toast } from 'react-toastify'
 import Webcam from 'react-webcam'
 import { playSound } from 'utils/utils'
 
-import { detect } from './utils'
+import { detect, loadHandPoseModel } from './utils'
 import Video from './Video'
 
 const styles = (theme) => ({
@@ -228,6 +227,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
   const callState = useRef()
   const scrollRef = useRef()
   const blueCubeRef = useRef()
+  const blueCubeStreamRef = useRef(null)
   const myStreamRef = useRef()
   const randoVideoRef = useRef()
   const socket = socketRef.current
@@ -275,6 +275,21 @@ const RandomBattle = ({ props: { socketRef } }) => {
     }
   }
 
+  const getBlueCubeTrack = () => {
+    if (!blueCubeStreamRef.current && blueCubeRef.current) {
+      blueCubeStreamRef.current = blueCubeRef.current.captureStream()
+    }
+
+    return blueCubeStreamRef.current?.getVideoTracks()[0]
+  }
+
+  useEffect(() => {
+    return () => {
+      blueCubeStreamRef.current?.getTracks().forEach((track) => track.stop())
+      blueCubeStreamRef.current = null
+    }
+  }, [])
+
   const changeStreamTrack = async (track) => {
     return Promise.all(
       callState.current.peerConnection.getSenders().map(async (sender) => {
@@ -287,7 +302,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
     setRandoChoice(null)
     setDisplaySelectMessage(true)
     if (callState.current && blueCubeRef.current) {
-      const blueCubeTrack = blueCubeRef.current.captureStream().getVideoTracks()[0]
+      const blueCubeTrack = getBlueCubeTrack()
       await changeStreamTrack(blueCubeTrack)
       setCount(10)
     } else {
@@ -301,10 +316,9 @@ const RandomBattle = ({ props: { socketRef } }) => {
       const getHandPose = async () => {
         const myChoice = await detect(handPoseNet, myCamRef)
         if (myChoice) setMyChoice(myChoice)
+        setTimeout(() => setCount((c) => c - 1), 500)
       }
       getHandPose()
-
-      setTimeout(() => setCount((c) => c - 1), 500)
     } else {
       if (!myChoice) return setCount(10)
       setTimeout(() => {
@@ -335,7 +349,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
   const handleUserMedia = (stream) => {
     myStreamRef.current = stream
     async function loadHandPose() {
-      const net = await handpose.load()
+      const net = await loadHandPoseModel()
       setHandPoseNet(net)
     }
 
@@ -362,7 +376,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
           setMyChoice(null)
           setRandoChoice(null)
           setInputFlowRunning(true)
-          setTimeout(getRoundInput, 8000)
+          setTimeout(getRoundInput, 2000)
         }
       })
 
