@@ -488,14 +488,29 @@ const API = {
       return rowCount ? getFriendship(id) : null
     },
     battle: {
-      start: async (id) => {
-        await pool.query(
-          `UPDATE friendships SET game_state = jsonb_set(game_state, '{gameRunning}', 'true'::jsonb),
-           updated_at = NOW() WHERE id = $1`,
-          [id]
-        )
-        return getFriendship(id)
-      },
+      start: async (id) =>
+        withTransaction(async (client) => {
+          const { rows } = await client.query(
+            'SELECT sender_id, receiver_id, game_state FROM friendships WHERE id = $1 FOR UPDATE',
+            [id]
+          )
+          if (!rows[0]) return null
+          if (rows[0].game_state?.gameRunning) return null
+
+          const { sender_id, receiver_id } = rows[0]
+          const gameState = {
+            [sender_id]: 100,
+            [receiver_id]: 100,
+            gameRunning: true,
+            round: 0,
+            choices: [],
+          }
+          await client.query(
+            'UPDATE friendships SET game_state = $1, updated_at = NOW() WHERE id = $2',
+            [JSON.stringify(gameState), id]
+          )
+          return getFriendship(id)
+        }),
       getState: async (id) => {
         const friendship = await getFriendship(id)
         return friendship ? { gameState: friendship.gameState } : null

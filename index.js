@@ -424,10 +424,10 @@ pool
             if (!current) return
 
             if (current.gameState.gameRunning) {
-              io.to(socket.id).emit('game-resume', current.gameState)
+              io.to(roomId).emit('game-resume', current.gameState)
             } else {
-              await API.friendship.battle.start(roomId)
-              io.to(roomId).emit('game-begin')
+              const started = await API.friendship.battle.start(roomId)
+              if (started) io.to(roomId).emit('game-begin')
             }
           } else {
             const friendSocketId = users[friendId]

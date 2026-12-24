@@ -1,5 +1,4 @@
 import { Grid, Stack } from '@mui/material'
-import * as handpose from '@tensorflow-models/handpose'
 import soundFx from 'assets/audio/fx'
 import themeAudio from 'assets/audio/themes'
 import weaponAudio from 'assets/audio/weapons'
@@ -9,7 +8,7 @@ import useClasses from 'customHooks/useClasses'
 import React, { useEffect, useRef, useState } from 'react'
 import Webcam from 'react-webcam'
 
-import { detect } from './utils'
+import { detect, loadHandPoseModel } from './utils'
 
 const weapons = {
   paper: { beats: ['tree', 'rock'] },
@@ -203,17 +202,13 @@ const styles = (theme) => ({
 })
 
 const recursiveAttempt = async (handPoseNet, webcamRef) => {
-  let attempts = 0
-  const recurse = async () => {
-    if (attempts < 50) {
-      const userChoice = await detect(handPoseNet, webcamRef)
-      if (userChoice) return userChoice
-      attempts++
-      return recurse()
-    }
-    return null
+  for (let attempts = 0; attempts < 25; attempts++) {
+    const userChoice = await detect(handPoseNet, webcamRef)
+    if (userChoice) return userChoice
+    await new Promise((resolve) => setTimeout(resolve, 200))
   }
-  return recurse()
+
+  return null
 }
 
 function ComputerBattle() {
@@ -323,9 +318,8 @@ function ComputerBattle() {
 
   useEffect(() => {
     async function loadHandPose() {
-      const net = await handpose.load()
+      const net = await loadHandPoseModel()
       setHandPoseNet(net)
-      detect(net, webcamRef)
     }
     loadHandPose()
     music.currentTime = 0

@@ -1,8 +1,23 @@
 import * as fp from 'fingerpose'
+import * as handpose from '@tensorflow-models/handpose'
 
 import gestures from '../gestures'
 
 const GE = new fp.GestureEstimator(Object.values(gestures))
+
+let handPoseModelPromise
+const videoDetections = new WeakMap()
+
+export const loadHandPoseModel = () => {
+  if (!handPoseModelPromise) {
+    handPoseModelPromise = handpose.load().catch((error) => {
+      handPoseModelPromise = null
+      throw error
+    })
+  }
+
+  return handPoseModelPromise
+}
 
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
@@ -81,16 +96,26 @@ const classifyGesture = (landmarks, poseData) => {
 export const detect = async (net, webCamRef) => {
   const video = webCamRef.current?.video
 
-  if (!net || !video || video.readyState !== 4) {
-    return null
-  }
+  if (!net || !video || video.readyState !== 4) return null
 
-  const hands = await net.estimateHands(video)
+  const existing = videoDetections.get(video)
+  if (existing?.inFlight) return existing.inFlight
+  if (existing?.frameTime === video.currentTime) return existing.result
 
-  if (!hands.length) {
-    return null
-  }
+  const detection = { frameTime: video.currentTime, result: null, inFlight: null }
+  detection.inFlight = (async () => {
+    try {
+      const hands = await net.estimateHands(video)
+      if (!hands.length) return null
 
-  const gesture = await GE.estimate(hands[0].landmarks, 0)
-  return classifyGesture(hands[0].landmarks, gesture.poseData)
+      const gesture = await GE.estimate(hands[0].landmarks, 0)
+      return classifyGesture(hands[0].landmarks, gesture.poseData)
+    } finally {
+      detection.inFlight = null
+    }
+  })()
+
+  videoDetections.set(video, detection)
+  detection.result = await detection.inFlight
+  return detection.result
 }
