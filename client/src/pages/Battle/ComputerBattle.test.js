@@ -74,7 +74,12 @@ jest.mock('assets/images/weapons', () => ({
     tree: 'tree.svg',
   },
 }))
-jest.mock('react-webcam', () => () => <div data-testid="webcam" />)
+jest.mock('react-webcam', () => {
+  const React = require('react')
+  return React.forwardRef(function Webcam(_, ref) {
+    return React.createElement('div', { ref, 'data-testid': 'webcam' })
+  })
+})
 jest.mock('./utils', () => ({
   detect: jest.fn(),
   loadHandPoseModel: jest.fn(),

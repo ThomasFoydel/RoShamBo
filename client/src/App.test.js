@@ -1,5 +1,5 @@
 import React, { useContext } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import axios from 'axios'
 import io from 'socket.io-client'
@@ -154,18 +154,20 @@ describe('App authentication initialization', () => {
     await screen.findByText('Home page')
     const handler = (event) => mockSocket.on.mock.calls.find(([name]) => name === event)[1]
 
-    handler('friendrequest-accepted')({ _id: 'new-friend', name: 'New Friend' })
-    handler('friendship-deleted')({
-      user: { _id: 'old-friend' },
-      friendshipId: 'request-1',
-    })
-    handler('new-friendrequest')({
-      user: { name: 'Incoming Player' },
-      friendRequest: { _id: 'request-2' },
-    })
-    handler('friendbattle-request')({
-      friendshipId: 'battle-1',
-      challengerName: 'Challenger',
+    act(() => {
+      handler('friendrequest-accepted')({ _id: 'new-friend', name: 'New Friend' })
+      handler('friendship-deleted')({
+        user: { _id: 'old-friend' },
+        friendshipId: 'request-1',
+      })
+      handler('new-friendrequest')({
+        user: { name: 'Incoming Player' },
+        friendRequest: { _id: 'request-2' },
+      })
+      handler('friendbattle-request')({
+        friendshipId: 'battle-1',
+        challengerName: 'Challenger',
+      })
     })
 
     await waitFor(() => {
@@ -223,18 +225,20 @@ describe('App authentication initialization', () => {
     await screen.findByText('Home page')
     const handler = (event) => mockSocket.on.mock.calls.find(([name]) => name === event)[1]
 
-    handler('friendrequest-accepted')({ _id: 'new-friend', name: 'New Friend' })
-    handler('friendship-deleted')({
-      user: { _id: 'old-friend' },
-      friendshipId: 'request-1',
-    })
-    handler('new-friendrequest')({
-      user: { name: 'Incoming Player' },
-      friendRequest: { _id: 'request-2' },
-    })
-    handler('friendbattle-request')({
-      friendshipId: 'battle-1',
-      challengerName: 'Challenger',
+    act(() => {
+      handler('friendrequest-accepted')({ _id: 'new-friend', name: 'New Friend' })
+      handler('friendship-deleted')({
+        user: { _id: 'old-friend' },
+        friendshipId: 'request-1',
+      })
+      handler('new-friendrequest')({
+        user: { name: 'Incoming Player' },
+        friendRequest: { _id: 'request-2' },
+      })
+      handler('friendbattle-request')({
+        friendshipId: 'battle-1',
+        challengerName: 'Challenger',
+      })
     })
 
     await waitFor(() => {
