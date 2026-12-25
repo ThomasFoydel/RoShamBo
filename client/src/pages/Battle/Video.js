@@ -20,7 +20,7 @@ const Video = ({ stream }) => {
   const ref = useRef()
 
   useEffect(() => {
-    if (stream) ref.current.srcObject = stream
+    if (stream && ref.current) ref.current.srcObject = stream
   }, [stream])
 
   if (stream && stream.active) {
