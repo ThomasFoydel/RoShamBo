@@ -722,6 +722,32 @@ describe('FriendBattle', () => {
     }
   })
 
+  test('ignores duplicate round-outcome events before the next render', async () => {
+    const socket = createSocket()
+    const { playSound } = require('utils/utils')
+    const soundFx = require('assets/audio/fx').default
+    renderBattle(socket)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable webcam' }))
+    await waitFor(() =>
+      expect(socket.on).toHaveBeenCalledWith('round-outcome', expect.any(Function))
+    )
+
+    const handler = socket.on.mock.calls.find(([event]) => event === 'round-outcome')[1]
+    jest.useFakeTimers()
+    try {
+      await act(async () => {
+        await handler({ tie: true, tieWeapon: 'paper', gameOver: false })
+        await handler({ tie: true, tieWeapon: 'paper', gameOver: false })
+      })
+
+      expect(playSound).toHaveBeenCalledTimes(1)
+      expect(playSound).toHaveBeenCalledWith(soundFx.tie)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('shows the friend-not-found message and reports API errors', async () => {
     axios.get.mockRejectedValue({
       response: { data: { message: 'Friendship unavailable' } },
