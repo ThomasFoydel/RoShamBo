@@ -1,7 +1,8 @@
-import React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import axios from 'axios'
+import React from 'react'
 import { toast } from 'react-toastify'
+
 import PostForm from './PostForm'
 
 jest.mock('axios', () => ({ post: jest.fn() }))
@@ -65,6 +66,34 @@ describe('PostForm', () => {
     expect(screen.queryByLabelText('Topic title')).toBeNull()
   })
 
+  test('ignores keys other than Enter and Space', () => {
+    renderForm()
+    const header = screen.getByRole('button', { name: /Start a discussion/i })
+
+    fireEvent.keyDown(header, { key: 'Escape' })
+
+    expect(screen.queryByLabelText('Topic title')).toBeNull()
+  })
+
+  test('runs the header hover handlers', () => {
+    renderForm()
+    const header = screen.getByRole('button', { name: /Start a discussion/i })
+
+    fireEvent.mouseEnter(header)
+    fireEvent.mouseLeave(header)
+  })
+
+  test('rejects whitespace-only title and content', async () => {
+    renderForm()
+    await openForm()
+    fillForm('   ', '   ')
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Create topic' }).closest('form'))
+
+    expect(toast.error).toHaveBeenCalledWith('Please enter a title and description')
+    expect(axios.post).not.toHaveBeenCalled()
+  })
+
   test('updates character counters and disables submission for blank fields', async () => {
     renderForm()
     await openForm()
@@ -115,6 +144,28 @@ describe('PostForm', () => {
     )
     expect(toast.success).toHaveBeenCalledWith('Topic created')
     await waitFor(() => expect(screen.queryByLabelText('Topic title')).toBeNull())
+  })
+
+  test('ignores duplicate submissions while a request is pending', async () => {
+    let resolvePost
+    axios.post.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePost = resolve
+      })
+    )
+    renderForm()
+    await openForm()
+    fillForm()
+
+    const form = screen.getByRole('button', { name: 'Create topic' }).closest('form')
+    fireEvent.submit(form)
+    await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1))
+
+    fireEvent.submit(form)
+    expect(axios.post).toHaveBeenCalledTimes(1)
+
+    resolvePost({ data: { post: { _id: 'post-1' } } })
+    await waitFor(() => expect(onPostCreated).toHaveBeenCalledTimes(1))
   })
 
   test('shows the API error when topic creation fails', async () => {

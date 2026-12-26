@@ -1,9 +1,10 @@
-import React, { useContext, useEffect } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import axios from 'axios'
-import { toast } from 'react-toastify'
 import Store, { CTX } from 'context/Store'
+import React, { useContext, useEffect } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { toast } from 'react-toastify'
+
 import Topic from './Topic'
 
 jest.mock('axios', () => ({
@@ -31,6 +32,26 @@ jest.mock('./components/Post', () => ({
           Delete {comment.content}
         </button>
       ))}
+      <button
+        onClick={() =>
+          props.setComments((current) => [
+            ...current,
+            { _id: 'new-comment', content: 'New comment' },
+          ])
+        }
+      >
+        Add mocked comment
+      </button>
+      <button
+        onClick={() =>
+          props.setComments([
+            ...props.post.comments,
+            { _id: 'direct-comment', content: 'Direct comment' },
+          ])
+        }
+      >
+        Set comments directly
+      </button>
     </div>
   ),
 }))
@@ -65,10 +86,17 @@ const Login = ({ loggedIn = false }) => {
   return null
 }
 
-const renderTopic = ({ loggedIn = false, returnTo = '/forum' } = {}) =>
+const renderTopic = ({ loggedIn = false, returnTo = '/forum', omitReturnTo = false } = {}) =>
   render(
     <Store>
-      <MemoryRouter initialEntries={[{ pathname: '/forum/post-1', state: { returnTo } }]}>
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/forum/post-1',
+            ...(omitReturnTo ? {} : { state: { returnTo } }),
+          },
+        ]}
+      >
         <Login loggedIn={loggedIn} />
         <Routes>
           <Route path="/forum/:postId" element={<Topic />} />
@@ -103,10 +131,52 @@ describe('Topic', () => {
     expect(axios.get).toHaveBeenCalledWith('/api/forum/posts/post-1/comments?page=1&limit=20')
   })
 
+  test('appends a newly created comment', async () => {
+    renderTopic()
+    expect(await screen.findByText('First comment, Second comment')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Add mocked comment' }))
+    expect(await screen.findByText('First comment, Second comment, New comment')).toBeTruthy()
+  })
+
+  test('accepts a direct comments array update', async () => {
+    renderTopic()
+    expect(await screen.findByText('First comment, Second comment')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Set comments directly' }))
+    expect(await screen.findByText('First comment, Second comment, Direct comment')).toBeTruthy()
+  })
+
+  test('closes the topic deletion confirmation without deleting', async () => {
+    renderTopic({ loggedIn: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Request post deletion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete topic' })).toBeNull())
+    expect(axios.delete).not.toHaveBeenCalled()
+  })
+
   test('shows the back-to-topics navigation', async () => {
     renderTopic()
     fireEvent.click(await screen.findByRole('button', { name: 'Back to topics' }))
     expect(await screen.findByText('Forum destination')).toBeTruthy()
+  })
+
+  test('uses the forum fallback when topic loading fails without return navigation state', async () => {
+    axios.get.mockRejectedValue({ response: { data: { message: 'Topic unavailable' } } })
+    renderTopic({ omitReturnTo: true })
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Topic unavailable'))
+    expect(await screen.findByText('Forum destination')).toBeTruthy()
+  })
+
+  test('uses default values when the comments response omits comments and pagination', async () => {
+    axios.get.mockImplementation((url) =>
+      url.includes('/comments?')
+        ? Promise.resolve({ data: {} })
+        : Promise.resolve({ data: { post } })
+    )
+    renderTopic()
+
+    expect(await screen.findByText('Test topic')).toBeTruthy()
+    expect(screen.queryByText('First comment, Second comment')).toBeNull()
   })
 
   test('shows a topic loading error and returns to the previous page', async () => {
@@ -155,6 +225,29 @@ describe('Topic', () => {
     expect(screen.queryByText('First comment, Second comment')).toBeNull()
   })
 
+  test('keeps comment totals and page count at zero and one after deletion', async () => {
+    axios.get.mockImplementation((url) =>
+      url.includes('/comments?')
+        ? Promise.resolve({ data: { comments: [], pagination: { pages: 0, total: 0 } } })
+        : Promise.resolve({ data: { post } })
+    )
+    renderTopic({ loggedIn: true })
+    expect(await screen.findByText('Test topic')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set comments directly' }))
+    expect(await screen.findByText('Direct comment')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Direct comment' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }))
+      await Promise.resolve()
+    })
+
+    expect(axios.delete).toHaveBeenCalledWith('/api/forum/comments/direct-comment', {
+      headers: { 'x-auth-token': 'test-token' },
+    })
+    await waitFor(() => expect(screen.queryByText('Direct comment')).toBeNull())
+  })
+
   test('shows an error when topic deletion fails', async () => {
     axios.delete.mockRejectedValue({
       response: { data: { message: 'Unable to delete topic' } },
@@ -163,6 +256,65 @@ describe('Topic', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Request post deletion' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete topic' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Unable to delete topic'))
+  })
+
+  test('returns to the previous page when deleting its last comment', async () => {
+    const secondPageComments = [{ _id: 'comment-21', content: 'Last page comment' }]
+    axios.get.mockImplementation((url) => {
+      if (url.includes('/comments?page=2')) {
+        return Promise.resolve({
+          data: { comments: secondPageComments, pagination: { pages: 2, total: 21 } },
+        })
+      }
+      if (url.includes('/comments?')) {
+        return Promise.resolve({ data: { comments, pagination: { pages: 2, total: 21 } } })
+      }
+      return Promise.resolve({ data: { post } })
+    })
+
+    renderTopic({ loggedIn: true })
+    expect(await screen.findByText('First comment, Second comment')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }))
+    expect(await screen.findByText('Last page comment')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Last page comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }))
+
+    await waitFor(() =>
+      expect(axios.get).toHaveBeenCalledWith('/api/forum/posts/post-1/comments?page=1&limit=20')
+    )
+    expect(await screen.findByText('First comment, Second comment')).toBeTruthy()
+  })
+
+  test('uses the fallback message when topic loading fails without a response message', async () => {
+    axios.get.mockRejectedValue({})
+    renderTopic()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Unable to load topic'))
+    expect(await screen.findByText('Forum destination')).toBeTruthy()
+  })
+
+  test('uses the fallback message when comment loading fails without a response message', async () => {
+    axios.get.mockImplementation((url) =>
+      url.includes('/comments?') ? Promise.reject({}) : Promise.resolve({ data: { post } })
+    )
+    renderTopic()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Unable to load comments'))
+    expect(await screen.findByText('Test topic')).toBeTruthy()
+  })
+
+  test('uses the fallback message when topic deletion fails without a response message', async () => {
+    axios.delete.mockRejectedValue({})
+    renderTopic({ loggedIn: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Request post deletion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete topic' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Unable to delete topic'))
+  })
+
+  test('uses the fallback message when comment deletion fails without a response message', async () => {
+    axios.delete.mockRejectedValue({})
+    renderTopic({ loggedIn: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete First comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Unable to delete comment'))
   })
 
   test('shows an error when comment deletion fails', async () => {

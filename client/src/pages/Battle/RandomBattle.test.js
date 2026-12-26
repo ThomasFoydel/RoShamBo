@@ -2,7 +2,7 @@ import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CTX } from 'context/Store'
 import RandomBattle from './RandomBattle'
-import { loadHandPoseModel } from './utils'
+import { detect, loadHandPoseModel } from './utils'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 
@@ -60,6 +60,7 @@ jest.mock('peerjs', () => ({
         globalThis.randomBattlePeerHandlers[event] = callback
       })
       this.destroy = jest.fn()
+      this.call = jest.fn(() => globalThis.randomBattleOutgoingCall)
       globalThis.randomBattlePeers.push(this)
     }
   },
@@ -121,6 +122,12 @@ describe('RandomBattle', () => {
     toast.error.mockClear()
     globalThis.randomBattlePeerHandlers = {}
     globalThis.randomBattlePeers = []
+    globalThis.randomBattleOutgoingCall = {
+      on: jest.fn(),
+      close: jest.fn(),
+      removeAllListeners: jest.fn(),
+      peerConnection: { getSenders: () => [] },
+    }
     globalThis.randomBattleStream = {
       getVideoTracks: () => [{ enabled: true }],
       getAudioTracks: () => [{ enabled: true }],
@@ -160,9 +167,17 @@ describe('RandomBattle', () => {
     expect(videoTrack.enabled).toBe(false)
     expect(screen.getByRole('button', { name: /start/i })).toBeTruthy()
 
+    fireEvent.click(screen.getByRole('button', { name: /start/i }))
+    expect(videoTrack.enabled).toBe(true)
+    expect(screen.getByRole('button', { name: /stop/i })).toBeTruthy()
+
     fireEvent.click(screen.getByRole('button', { name: /mute/i }))
     expect(audioTrack.enabled).toBe(false)
     expect(screen.getByRole('button', { name: /unmute/i })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /unmute/i }))
+    expect(audioTrack.enabled).toBe(true)
+    expect(screen.getByRole('button', { name: /mute/i })).toBeTruthy()
   })
 
   test('joins the random matchmaking pool when ready', async () => {
@@ -234,37 +249,146 @@ describe('RandomBattle', () => {
     expect(screen.getByRole('img', { name: 'rando choice: rock' })).toBeTruthy()
   })
 
-  test('updates health bars and opponent weapon after a non-tied round', async () => {
-    const { socket } = renderBattle()
-    await act(async () => fireEvent.click(screen.getByTestId('webcam')))
-
-    await waitFor(() =>
-      expect(socket.on).toHaveBeenCalledWith('randombattle-roundoutcome', expect.any(Function))
-    )
-
-    const handler = socket.on.mock.calls.find(([event]) => event === 'randombattle-roundoutcome')[1]
-
-    await act(async () => {
-      await handler({
-        tie: false,
-        winner: 'user-1',
-        loser: 'opponent-1',
-        gameOver: false,
-        newState: {
-          gameRunning: true,
-          round: 1,
-          choices: {},
-          'user-1': 80,
-          'opponent-1': 60,
-        },
-        'opponent-1': 'rock',
+  test('updates health bars and continues after a non-final round', async () => {
+    jest.useFakeTimers()
+    try {
+      const { socket } = renderBattle()
+      await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
       })
-    })
 
-    const healthbars = document.querySelectorAll('.healthbar')
-    expect(healthbars[0].style.width).toBe('60%')
-    expect(healthbars[1].style.width).toBe('80%')
-    expect(screen.getByRole('img', { name: 'rando choice: rock' })).toBeTruthy()
+      const handler = socket.on.mock.calls.find(
+        ([event]) => event === 'randombattle-roundoutcome'
+      )[1]
+
+      await act(async () => {
+        await handler({
+          tie: false,
+          winner: 'user-1',
+          loser: 'opponent-1',
+          gameOver: false,
+          newState: {
+            gameRunning: true,
+            round: 1,
+            choices: {},
+            'user-1': 80,
+            'opponent-1': 60,
+          },
+          'opponent-1': 'rock',
+        })
+      })
+
+      const healthbars = document.querySelectorAll('.healthbar')
+      expect(healthbars[0].style.width).toBe('60%')
+      expect(healthbars[1].style.width).toBe('80%')
+      expect(screen.getByRole('img', { name: 'rando choice: rock' })).toBeTruthy()
+
+      await act(async () => {
+        jest.advanceTimersByTime(5000)
+      })
+
+      expect(screen.getByText('choose your weapon')).toBeTruthy()
+      expect(screen.getByRole('img', { name: 'rando choice: null' })).toBeTruthy()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('starts the round and begins weapon selection after game begin', async () => {
+    jest.useFakeTimers()
+    try {
+      const { socket } = renderBattle()
+      await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      const handler = socket.on.mock.calls.find(([event]) => event === 'randombattle-gamebegin')[1]
+
+      act(() => handler())
+
+      expect(screen.getByText('RANDOM BATTLE')).toBeTruthy()
+      expect(screen.queryByText('choose your weapon')).toBeNull()
+
+      await act(async () => {
+        jest.advanceTimersByTime(2000)
+      })
+
+      expect(screen.getByText('choose your weapon')).toBeTruthy()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('detects and emits a weapon choice during the countdown', async () => {
+    jest.useFakeTimers()
+    try {
+      const replaceTrack = jest.fn().mockResolvedValue(undefined)
+      const blueCubeTrack = { stop: jest.fn() }
+      globalThis.randomBattleOutgoingCall.peerConnection.getSenders = () => [
+        { track: { kind: 'video' }, replaceTrack },
+      ]
+      detect.mockResolvedValue('rock')
+
+      const { container, socket } = renderBattle()
+      const video = container.querySelector('video')
+      video.captureStream = jest.fn(() => ({
+        getVideoTracks: () => [blueCubeTrack],
+        getTracks: () => [blueCubeTrack],
+      }))
+
+      await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: "I'm ready" }))
+      act(() => globalThis.randomBattlePeerHandlers.open('peer-local'))
+
+      const userConnectHandler = socket.on.mock.calls.find(
+        ([event]) => event === 'randombattle-userconnect'
+      )[1]
+      act(() =>
+        userConnectHandler({
+          roomId: 'room-123',
+          rando: { userId: 'opponent-1', peerId: 'peer-opponent', name: 'Bob' },
+        })
+      )
+
+      const gameBeginHandler = socket.on.mock.calls.find(
+        ([event]) => event === 'randombattle-gamebegin'
+      )[1]
+      act(() => gameBeginHandler())
+
+      await act(async () => {
+        jest.advanceTimersByTime(2000)
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      expect(video.captureStream).toHaveBeenCalledTimes(1)
+      expect(replaceTrack).toHaveBeenCalledWith(blueCubeTrack)
+
+      for (let i = 0; i < 11; i += 1) {
+        await act(async () => {
+          jest.advanceTimersByTime(500)
+          await Promise.resolve()
+          await Promise.resolve()
+        })
+      }
+
+      expect(detect).toHaveBeenCalled()
+      expect(socket.emit).toHaveBeenCalledWith('randombattle-userchoice', {
+        roomId: 'room-123',
+        userChoice: 'rock',
+      })
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   test('displays the winner and rematch controls after game over', async () => {
@@ -307,6 +431,51 @@ describe('RandomBattle', () => {
 
       expect(screen.getByText('You won!')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'rematch' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'next user' })).toBeTruthy()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('displays the opponent win and next-user action after game over', async () => {
+    jest.useFakeTimers()
+    try {
+      const { socket } = renderBattle()
+      await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      const handler = socket.on.mock.calls.find(
+        ([event]) => event === 'randombattle-roundoutcome'
+      )[1]
+
+      await act(async () => {
+        await handler({
+          tie: false,
+          winner: 'opponent-1',
+          loser: 'user-1',
+          gameOver: true,
+          newState: {
+            gameRunning: false,
+            round: 5,
+            choices: {},
+            'user-1': 0,
+            'opponent-1': 0,
+          },
+          'opponent-1': 'rock',
+        })
+        jest.advanceTimersByTime(5000)
+      })
+
+      expect(screen.getByText(/Opponent won!/)).toBeTruthy()
+
+      await act(async () => {
+        jest.advanceTimersByTime(3000)
+      })
+
+      expect(screen.getByText(/Opponent won!/)).toBeTruthy()
       expect(screen.getByRole('button', { name: 'next user' })).toBeTruthy()
     } finally {
       jest.useRealTimers()
@@ -359,6 +528,33 @@ describe('RandomBattle', () => {
     } finally {
       jest.useRealTimers()
     }
+  })
+
+  test('displays an error when the opponent profile lookup fails', async () => {
+    axios.get.mockRejectedValue({
+      response: { data: { message: 'Profile lookup failed' } },
+    })
+    const { socket } = renderBattle()
+
+    await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const opponentHandler = socket.on.mock.calls.find(
+      ([event]) => event === 'randombattle-opponentinfo'
+    )[1]
+
+    await act(async () => {
+      opponentHandler({
+        roomId: 'room-123',
+        rando: { userId: 'opponent-1', name: 'Bob' },
+      })
+      await Promise.resolve()
+    })
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Profile lookup failed'))
   })
 
   test('sends a friend request to the opponent after winning', async () => {
@@ -422,6 +618,63 @@ describe('RandomBattle', () => {
     }
   })
 
+  test('displays an error when adding the opponent as a friend fails', async () => {
+    jest.useFakeTimers()
+    axios.post.mockRejectedValue({
+      response: { data: { message: 'Friend request failed' } },
+    })
+
+    try {
+      const { socket } = renderBattle()
+      await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      const opponentHandler = socket.on.mock.calls.find(
+        ([event]) => event === 'randombattle-opponentinfo'
+      )[1]
+      act(() =>
+        opponentHandler({
+          roomId: 'room-123',
+          rando: { userId: 'opponent-1', name: 'Bob' },
+        })
+      )
+
+      const outcomeHandler = socket.on.mock.calls.find(
+        ([event]) => event === 'randombattle-roundoutcome'
+      )[1]
+      await act(async () => {
+        await outcomeHandler({
+          tie: false,
+          winner: 'user-1',
+          loser: 'opponent-1',
+          gameOver: true,
+          newState: {
+            gameRunning: false,
+            round: 5,
+            choices: {},
+            'user-1': 0,
+            'opponent-1': 0,
+          },
+          'opponent-1': 'rock',
+        })
+        jest.advanceTimersByTime(5000)
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'add friend' }))
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      expect(toast.error).toHaveBeenCalledWith('Friend request failed')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('leaves the current room and creates a new peer for the next user', async () => {
     jest.useFakeTimers()
     try {
@@ -433,6 +686,20 @@ describe('RandomBattle', () => {
         await Promise.resolve()
         await Promise.resolve()
       })
+
+      const userConnectHandler = socket.on.mock.calls.find(
+        ([event]) => event === 'randombattle-userconnect'
+      )[1]
+      act(() =>
+        userConnectHandler({
+          roomId: 'room-123',
+          rando: { userId: 'opponent-1', peerId: 'peer-opponent', name: 'Bob' },
+        })
+      )
+      expect(globalThis.randomBattlePeers[0].call).toHaveBeenCalledWith(
+        'peer-opponent',
+        globalThis.randomBattleStream
+      )
 
       const opponentHandler = socket.on.mock.calls.find(
         ([event]) => event === 'randombattle-opponentinfo'
@@ -472,12 +739,92 @@ describe('RandomBattle', () => {
       })
 
       expect(oldPeer.destroy).toHaveBeenCalledTimes(1)
+      expect(globalThis.randomBattleOutgoingCall.close).toHaveBeenCalledTimes(1)
+      expect(globalThis.randomBattleOutgoingCall.removeAllListeners).toHaveBeenCalledTimes(1)
       expect(socket.emit).toHaveBeenCalledWith('leave-randomroom', 'room-123')
       expect(globalThis.randomBattlePeers).toHaveLength(2)
       expect(screen.getByRole('button', { name: "I'm ready" })).toBeTruthy()
     } finally {
       jest.useRealTimers()
     }
+  })
+
+  test('handles outgoing peer streams and closes the connection cleanly', async () => {
+    const { socket } = renderBattle()
+    await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+    await waitFor(() => expect(screen.getByRole('button', { name: "I'm ready" })).toBeTruthy())
+
+    fireEvent.click(screen.getByRole('button', { name: "I'm ready" }))
+    act(() => globalThis.randomBattlePeerHandlers.open('peer-local'))
+
+    const userConnectHandler = socket.on.mock.calls.find(
+      ([event]) => event === 'randombattle-userconnect'
+    )[1]
+    act(() =>
+      userConnectHandler({
+        roomId: 'room-123',
+        rando: { userId: 'opponent-1', peerId: 'peer-opponent', name: 'Bob' },
+      })
+    )
+
+    const call = globalThis.randomBattleOutgoingCall
+    const streamHandler = call.on.mock.calls.find(([event]) => event === 'stream')[1]
+    const closeHandler = call.on.mock.calls.find(([event]) => event === 'close')[1]
+    const firstStream = { id: 'opponent-stream-1' }
+
+    await act(async () => {
+      streamHandler(firstStream)
+      await Promise.resolve()
+    })
+    expect(socket.emit).toHaveBeenCalledWith('randombattle-connectioncomplete', {
+      roomId: 'room-123',
+    })
+
+    act(() => streamHandler({ id: 'opponent-stream-2' }))
+    expect(socket.emit).toHaveBeenCalledTimes(2)
+
+    call.removeAllListeners.mockClear()
+    call.close.mockClear()
+    act(() => closeHandler())
+    expect(call.removeAllListeners).toHaveBeenCalledTimes(2)
+    expect(call.close).toHaveBeenCalledTimes(2)
+  })
+
+  test('sends chat messages to the opponent and clears the input', async () => {
+    const { socket } = renderBattle()
+    await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+    await waitFor(() => expect(screen.getByRole('button', { name: "I'm ready" })).toBeTruthy())
+
+    fireEvent.click(screen.getByRole('button', { name: "I'm ready" }))
+    const incomingCall = {
+      answer: jest.fn(),
+      on: jest.fn(),
+    }
+    act(() => globalThis.randomBattlePeerHandlers.call(incomingCall))
+
+    const streamHandler = incomingCall.on.mock.calls.find(([event]) => event === 'stream')[1]
+    act(() => streamHandler({ id: 'opponent-stream' }))
+
+    const opponentHandler = socket.on.mock.calls.find(
+      ([event]) => event === 'randombattle-opponentinfo'
+    )[1]
+    act(() =>
+      opponentHandler({
+        roomId: 'room-123',
+        rando: { userId: 'opponent-1', name: 'Bob' },
+      })
+    )
+
+    const input = await screen.findByPlaceholderText('message...')
+    fireEvent.change(input, { target: { value: 'Hello Bob!' } })
+    fireEvent.submit(input.closest('form'))
+
+    expect(socket.emit).toHaveBeenCalledWith('randombattle-message', {
+      name: 'Alice',
+      roomId: 'room-123',
+      content: 'Hello Bob!',
+    })
+    expect(input.value).toBe('')
   })
 
   test('displays incoming random battle chat messages', async () => {

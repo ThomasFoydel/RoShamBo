@@ -105,4 +105,33 @@ describe('CommentForm', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Unable to add comment'))
   })
+
+  test('ignores a direct form submission with empty content', () => {
+    const { container } = renderForm()
+
+    fireEvent.submit(container.querySelector('form'))
+
+    expect(axios.post).not.toHaveBeenCalled()
+  })
+
+  test('ignores duplicate submissions while the request is pending', async () => {
+    let resolvePost
+    axios.post.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePost = resolve
+      })
+    )
+    const { container } = renderForm()
+
+    fireEvent.change(screen.getByPlaceholderText('Write something...'), {
+      target: { value: 'Hello forum' },
+    })
+    fireEvent.submit(container.querySelector('form'))
+    fireEvent.submit(container.querySelector('form'))
+
+    expect(axios.post).toHaveBeenCalledTimes(1)
+
+    resolvePost({ data: { comment: { _id: 'comment-1', content: 'Hello forum' } } })
+    await waitFor(() => expect(setComments).toHaveBeenCalledTimes(1))
+  })
 })

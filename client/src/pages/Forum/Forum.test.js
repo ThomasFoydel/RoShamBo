@@ -1,9 +1,10 @@
-import React, { useContext, useEffect } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import axios from 'axios'
-import { toast } from 'react-toastify'
 import Store, { CTX } from 'context/Store'
+import React, { useContext, useEffect } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { toast } from 'react-toastify'
+
 import Forum from './Forum'
 
 jest.mock('axios', () => ({ get: jest.fn(), post: jest.fn() }))
@@ -134,6 +135,28 @@ describe('Forum', () => {
     expect(screen.getByText('First Author').closest('a').getAttribute('href')).toBe(
       '/profile/user-2'
     )
+  })
+
+  test('author link clicks do not open the topic card', async () => {
+    renderForum()
+    const author = await screen.findByText('First Author')
+    fireEvent.click(author)
+    expect(screen.queryByText('Topic destination')).toBeNull()
+    expect(author.closest('a').getAttribute('href')).toBe('/profile/user-2')
+  })
+
+  test('supports Space keyboard navigation on topic cards', async () => {
+    renderForum()
+    const topic = await screen.findByRole('link', { name: 'Open topic: First topic' })
+    fireEvent.keyDown(topic, { key: ' ' })
+    expect(await screen.findByText('Topic destination')).toBeTruthy()
+  })
+
+  test('does not open a topic when a key event originates inside an author link', async () => {
+    renderForum()
+    const author = await screen.findByText('First Author')
+    fireEvent.keyDown(author, { key: 'Enter' })
+    expect(screen.queryByText('Topic destination')).toBeNull()
   })
 
   test('adds a newly created topic to the list', async () => {

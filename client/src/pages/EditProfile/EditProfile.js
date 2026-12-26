@@ -77,15 +77,15 @@ const styles = (theme) => ({
 
 const EditProfile = () => {
   const [{ user, auth }, updateState] = useContext(CTX)
-  const { id, bio, name, profilePic, displayEmail } = user
-  const { token } = auth
+  const { id, bio, name, profilePic, displayEmail } = user || {}
+  const { token } = auth || {}
   const [showProfileInput, setShowProfileInput] = useState(false)
   const [formData, setFormData] = useState({
     name: name || '',
     displayEmail: displayEmail || '',
     bio: bio || '',
   })
-  const [profileImage, setProfileImage] = useState([])
+  const [profileImage, setProfileImage] = useState(null)
   const [errors, setErrors] = useState({})
   const navigate = useNavigate()
   const classes = useClasses(styles)
