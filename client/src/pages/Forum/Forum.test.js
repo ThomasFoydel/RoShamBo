@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import axios from 'axios'
 import Store, { CTX } from 'context/Store'
 import React, { useContext, useEffect } from 'react'
+import { act } from 'react-dom/test-utils'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { toast } from 'react-toastify'
 
@@ -137,12 +138,15 @@ describe('Forum', () => {
     )
   })
 
-  test('author link clicks do not open the topic card', async () => {
+  test('author link clicks navigate to the profile without opening the topic', async () => {
     renderForum()
     const author = await screen.findByText('First Author')
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     fireEvent.click(author)
+    expect(await screen.findByText('Profile destination')).toBeTruthy()
     expect(screen.queryByText('Topic destination')).toBeNull()
-    expect(author.closest('a').getAttribute('href')).toBe('/profile/user-2')
   })
 
   test('supports Space keyboard navigation on topic cards', async () => {
