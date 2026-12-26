@@ -549,6 +549,7 @@ test('random battle restart enforces participation and game-state rules', async 
     { name: 'rejects a nonparticipant', userId: 'player3' },
     { name: 'rejects a running game', state: { ...completedState, gameRunning: true } },
     { name: 'rejects a game that has not started', state: { ...completedState, round: 0 } },
+    { name: 'rejects an abandoned game', state: { ...completedState, abandoned: true } },
   ]) {
     await t.test(scenario.name, async () => {
       const { result, updatedState } = await runRestart(scenario)
@@ -600,4 +601,98 @@ test('battle transactions roll back when a database query fails', async () => {
     'ROLLBACK',
     'RELEASE',
   ])
+})
+
+test('random battle active-match lookup returns only resumable participant matches', async (t) => {
+  const row = {
+    _id: 'battle-1',
+    roomId: 'room-1',
+    participant_one_id: 'player1',
+    participant_two_id: 'player2',
+    gameState: { gameRunning: true, round: 2, choices: [] },
+  }
+
+  await t.test('returns the active match and both participants', async () => {
+    let query
+    pool.query = async (sql, params) => {
+      query = { sql, params }
+      return { rows: [row] }
+    }
+
+    const result = await API.randomBattle.findActiveByUserId('player1')
+
+    assert.deepEqual(result.participants, ['player1', 'player2'])
+    assert.equal(result.roomId, 'room-1')
+    assert.equal(query.params[0], 'player1')
+    assert.match(query.sql, /abandoned/)
+    assert.match(query.sql, /gameRunning/)
+  })
+
+  await t.test('returns null when no active match exists', async () => {
+    pool.query = async () => ({ rows: [] })
+    assert.equal(await API.randomBattle.findActiveByUserId('player1'), null)
+  })
+})
+
+test('random battle abandonment requires a participant and marks the match abandoned', async (t) => {
+  const initialState = {
+    player1: 100,
+    player2: 80,
+    gameRunning: true,
+    round: 1,
+    choices: [],
+  }
+
+  const runAbandon = async (userId, state = initialState) => {
+    const queries = []
+    client = {
+      query: async (sql, params) => {
+        queries.push({ sql, params })
+        if (sql.startsWith('SELECT')) {
+          return {
+            rows: [
+              {
+                participant_one_id: 'player1',
+                participant_two_id: 'player2',
+                game_state: state,
+              },
+            ],
+          }
+        }
+        return { rows: [], rowCount: 1 }
+      },
+      release: () => {},
+    }
+    const result = await API.randomBattle.abandon('room-1', userId)
+    return { result, queries }
+  }
+
+  await t.test('marks an active match abandoned for a participant', async () => {
+    const { result, queries } = await runAbandon('player1')
+    assert.equal(result.gameState.gameRunning, false)
+    assert.equal(result.gameState.abandoned, true)
+    assert.equal(queries.filter(({ sql }) => sql.startsWith('UPDATE')).length, 1)
+  })
+
+  await t.test('rejects a nonparticipant without updating', async () => {
+    const { result, queries } = await runAbandon('player3')
+    assert.equal(result, null)
+    assert.equal(
+      queries.some(({ sql }) => sql.startsWith('UPDATE')),
+      false
+    )
+  })
+
+  await t.test('does not abandon a completed match', async () => {
+    const { result, queries } = await runAbandon('player1', {
+      ...initialState,
+      gameRunning: false,
+      round: 3,
+    })
+    assert.equal(result, null)
+    assert.equal(
+      queries.some(({ sql }) => sql.startsWith('UPDATE')),
+      false
+    )
+  })
 })

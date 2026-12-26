@@ -249,6 +249,30 @@ describe('RandomBattle', () => {
     expect(screen.getByRole('img', { name: 'rando choice: rock' })).toBeTruthy()
   })
 
+  test('ignores duplicate round-outcome events before the next render', async () => {
+    const { socket } = renderBattle()
+    const { playSound } = require('utils/utils')
+    const soundFx = require('assets/audio/fx').default
+    await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+    await waitFor(() =>
+      expect(socket.on).toHaveBeenCalledWith('randombattle-roundoutcome', expect.any(Function))
+    )
+
+    const handler = socket.on.mock.calls.find(([event]) => event === 'randombattle-roundoutcome')[1]
+    jest.useFakeTimers()
+    try {
+      await act(async () => {
+        await handler({ tie: true, tieWeapon: 'rock', gameOver: false })
+        await handler({ tie: true, tieWeapon: 'rock', gameOver: false })
+      })
+
+      expect(playSound).toHaveBeenCalledTimes(1)
+      expect(playSound).toHaveBeenCalledWith(soundFx.tie)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('updates health bars and continues after a non-final round', async () => {
     jest.useFakeTimers()
     try {
@@ -767,6 +791,15 @@ describe('RandomBattle', () => {
       })
     )
 
+    act(() =>
+      userConnectHandler({
+        roomId: 'room-123',
+        rando: { userId: 'opponent-1', peerId: 'peer-opponent', name: 'Bob' },
+      })
+    )
+
+    expect(globalThis.randomBattlePeers[0].call).toHaveBeenCalledTimes(1)
+
     const call = globalThis.randomBattleOutgoingCall
     const streamHandler = call.on.mock.calls.find(([event]) => event === 'stream')[1]
     const closeHandler = call.on.mock.calls.find(([event]) => event === 'close')[1]
@@ -781,13 +814,13 @@ describe('RandomBattle', () => {
     })
 
     act(() => streamHandler({ id: 'opponent-stream-2' }))
-    expect(socket.emit).toHaveBeenCalledTimes(2)
+    expect(socket.emit).toHaveBeenCalledTimes(3)
 
     call.removeAllListeners.mockClear()
     call.close.mockClear()
     act(() => closeHandler())
-    expect(call.removeAllListeners).toHaveBeenCalledTimes(2)
-    expect(call.close).toHaveBeenCalledTimes(2)
+    expect(call.removeAllListeners).toHaveBeenCalledTimes(1)
+    expect(call.close).toHaveBeenCalledTimes(1)
   })
 
   test('sends chat messages to the opponent and clears the input', async () => {
@@ -843,13 +876,64 @@ describe('RandomBattle', () => {
     expect(screen.getByText(/Good game!/)).toBeTruthy()
   })
 
-  test('removes socket listeners and leaves the room on unmount', () => {
+  test('shows the waiting message when the opponent disconnects', async () => {
+    const { socket } = renderBattle()
+
+    await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+    await waitFor(() => expect(loadHandPoseModel).toHaveBeenCalledTimes(1))
+
+    const opponentHandler = socket.on.mock.calls.find(
+      ([event]) => event === 'randombattle-opponentinfo'
+    )[1]
+    await act(async () => {
+      opponentHandler({
+        roomId: 'room-123',
+        rando: { userId: 'opponent-1', name: 'Bob' },
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const disconnectHandler = socket.on.mock.calls.find(
+      ([event]) => event === 'rando-opponent-disconnected'
+    )[1]
+    act(() => disconnectHandler())
+
+    expect(screen.getByText('Waiting for opponent...')).toBeTruthy()
+  })
+
+  test('shows the waiting message when resuming before the opponent reconnects', async () => {
+    const { socket } = renderBattle()
+
+    await act(async () => fireEvent.click(screen.getByTestId('webcam')))
+    await waitFor(() => expect(loadHandPoseModel).toHaveBeenCalledTimes(1))
+
+    const opponentHandler = socket.on.mock.calls.find(
+      ([event]) => event === 'randombattle-opponentinfo'
+    )[1]
+    await act(async () => {
+      opponentHandler({
+        roomId: 'room-123',
+        waitingForOpponent: true,
+        rando: { userId: 'opponent-1', name: 'Bob' },
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(screen.getByText('Waiting for opponent...')).toBeTruthy()
+  })
+
+  test('removes socket listeners without abandoning the active match on unmount', () => {
     const { unmount, socket } = renderBattle()
     unmount()
 
     expect(socket.off).toHaveBeenCalledWith('randombattle-opponentinfo')
     expect(socket.off).toHaveBeenCalledWith('randombattle-roundoutcome')
     expect(socket.off).toHaveBeenCalledWith('randombattle-message')
-    expect(socket.emit).toHaveBeenCalledWith('leave-randomroom', null)
+    expect(socket.off).toHaveBeenCalledWith('randombattle-game-resume')
+    expect(socket.off).toHaveBeenCalledWith('rando-opponent-disconnected')
+    expect(socket.off).toHaveBeenCalledWith('connect', expect.any(Function))
+    expect(socket.emit).not.toHaveBeenCalledWith('leave-randomroom', null)
   })
 })

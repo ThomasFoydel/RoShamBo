@@ -7,7 +7,7 @@ const createHarness = (overrides = {}) => {
   const emitted = []
   const rooms = new Map()
   const sockets = new Map()
-  const socketState = { randomPool: [] }
+  const socketState = { randomPool: [], randomPlayers: {} }
 
   const io = {
     on(event, handler) {
@@ -406,11 +406,16 @@ test('friend battle rejects choices from nonparticipants and pending friendships
 
 test('connection completion starts a random battle only for a participant', async () => {
   let lookups = 0
+  const calls = []
   const h = createHarness({
     randomBattle: {
       findByRoomId: async () => {
         lookups += 1
         return { participants: ['user-1', 'user-2'] }
+      },
+      gameStart: async (roomId) => {
+        calls.push(roomId)
+        return { gameState: { gameRunning: true, round: 0, choices: [] } }
       },
     },
   })
@@ -422,6 +427,7 @@ test('connection completion starts a random battle only for a participant', asyn
   await new Promise(setImmediate)
 
   assert.equal(lookups, 1)
+  assert.deepEqual(calls, ['random-room'])
   assert.ok(h.emitted.some((event) => event.event === 'randombattle-gamebegin'))
 })
 
@@ -525,6 +531,7 @@ test('random battle leave and restart enforce room membership and room size', as
   const h = createHarness({
     randomBattle: {
       findByRoomId: async () => ({ participants: ['user-1', 'user-2'] }),
+      abandon: async () => ({ gameState: { abandoned: true, gameRunning: false } }),
       restart: async (...args) => {
         calls.push(args)
         return true
@@ -599,7 +606,7 @@ test('disconnect room events notify friends and random battle opponents', async 
   socket.join('random-room')
 
   await socket.trigger('disconnecting')
-  assert.ok(h.emitted.some((event) => event.event === 'rando-left-the-building'))
+  assert.ok(h.emitted.some((event) => event.event === 'rando-opponent-disconnected'))
 
   await socket.trigger('disconnect-room', 'wrong-socket')
   assert.equal(socket.rooms.has('friend-room'), true)
@@ -607,4 +614,84 @@ test('disconnect room events notify friends and random battle opponents', async 
   await socket.trigger('disconnect-room', 's1')
   assert.equal(socket.rooms.has('friend-room'), false)
   assert.ok(h.emitted.some((event) => event.event === 'user-disconnected'))
+})
+
+test('random battle resume rejoins an active match and waits for the opponent', async () => {
+  const battle = {
+    roomId: 'Randomuser-1VSuser-2',
+    participants: ['user-1', 'user-2'],
+    gameState: { gameRunning: true, round: 2, choices: [] },
+  }
+  const h = createHarness({
+    randomBattle: { findActiveByUserId: async () => battle },
+  })
+  const socket = h.makeSocket('s1', 'user-1')
+
+  await socket.trigger('randombattle-resume', { peerId: 'new-peer-1' })
+
+  assert.ok(socket.rooms.has(battle.roomId))
+  assert.equal(h.socketState.randomPlayers['user-1'].peerId, 'new-peer-1')
+  assert.ok(
+    h.emitted.some(
+      (event) =>
+        event.event === 'randombattle-opponentinfo' && event.payload.waitingForOpponent === true
+    )
+  )
+})
+
+test('random battle resume reconnects both registered peers', async () => {
+  const battle = {
+    roomId: 'Randomuser-1VSuser-2',
+    participants: ['user-1', 'user-2'],
+    gameState: { gameRunning: true, round: 2, choices: [] },
+  }
+  const h = createHarness({
+    randomBattle: { findActiveByUserId: async () => battle },
+  })
+  const first = h.makeSocket('s1', 'user-1')
+  const second = h.makeSocket('s2', 'user-2')
+
+  await first.trigger('randombattle-resume', { peerId: 'new-peer-1' })
+  await second.trigger('randombattle-resume', { peerId: 'new-peer-2' })
+
+  assert.ok(first.rooms.has(battle.roomId))
+  assert.ok(second.rooms.has(battle.roomId))
+  assert.ok(
+    h.emitted.some(
+      (event) =>
+        event.event === 'randombattle-userconnect' &&
+        event.target === 's1' &&
+        event.payload.rando.peerId === 'new-peer-2'
+    )
+  )
+  assert.ok(
+    h.emitted.some(
+      (event) =>
+        event.event === 'randombattle-opponentinfo' &&
+        event.target === 's2' &&
+        event.payload.rando.userId === 'user-1'
+    )
+  )
+})
+
+test('random battle resume sends authoritative state after peer connection', async () => {
+  const gameState = { gameRunning: true, round: 2, choices: [{ 'user-1': 'rock' }] }
+  const h = createHarness({
+    randomBattle: {
+      findByRoomId: async () => ({
+        participants: ['user-1', 'user-2'],
+        gameState,
+      }),
+    },
+  })
+  const socket = h.makeSocket('s1', 'user-1')
+  socket.join('random-room')
+
+  await socket.trigger('randombattle-resume-connectioncomplete', { roomId: 'random-room' })
+
+  assert.ok(
+    h.emitted.some(
+      (event) => event.event === 'randombattle-game-resume' && event.payload.gameState === gameState
+    )
+  )
 })

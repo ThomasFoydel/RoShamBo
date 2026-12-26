@@ -54,7 +54,9 @@ const FriendBattle = ({ props: { socketRef } }) => {
   const [friendHealth, setFriendHealth] = useState(100)
   const [friendChoice, setFriendChoice] = useState(null)
   const [roundProcessing, setRoundProcessing] = useState(false)
+  const roundProcessingRef = useRef(false)
   const [inputFlowRunning, setInputFlowRunning] = useState(false)
+  const inputFlowRunningRef = useRef(false)
   const [icons, setIcons] = useState({ video: false, audio: false })
 
   const { toggleVideo: playStop, toggleAudio: toggleMute } = useBattleMediaControls({
@@ -205,28 +207,35 @@ const FriendBattle = ({ props: { socketRef } }) => {
         }
 
         socket.on('game-resume', (gameState) => {
-          if (!inputFlowRunning) {
+          if (!inputFlowRunningRef.current) {
             setWinner(null)
             loadState(gameState)
+            inputFlowRunningRef.current = true
             setInputFlowRunning(true)
+            roundProcessingRef.current = false
+            setRoundProcessing(false)
             getRoundInput()
           }
         })
 
         socket.on('game-begin', () => {
-          if (!inputFlowRunning) {
+          if (!inputFlowRunningRef.current) {
             setWinner(null)
             setMyHealth(100)
             setMyChoice(null)
             setFriendHealth(100)
             setFriendChoice(null)
+            inputFlowRunningRef.current = true
             setInputFlowRunning(true)
+            roundProcessingRef.current = false
+            setRoundProcessing(false)
             setTimeout(getRoundInput, 4000)
           }
         })
 
         socket.on('round-outcome', async (outcome) => {
-          if (!roundProcessing) {
+          if (!roundProcessingRef.current) {
+            roundProcessingRef.current = true
             setRoundProcessing(true)
 
             const { tie, winner, loser, newState, gameOver, tieWeapon, ...roundChoices } = outcome
@@ -261,10 +270,16 @@ const FriendBattle = ({ props: { socketRef } }) => {
 
                 setWinner(winner)
 
-                setTimeout(() => setInputFlowRunning(false), 3000)
+                setTimeout(() => {
+                  inputFlowRunningRef.current = false
+                  setInputFlowRunning(false)
+                  roundProcessingRef.current = false
+                  setRoundProcessing(false)
+                }, 3000)
               }, 4000)
             } else {
               setTimeout(() => {
+                roundProcessingRef.current = false
                 setRoundProcessing(false)
                 getRoundInput()
               }, 10000)

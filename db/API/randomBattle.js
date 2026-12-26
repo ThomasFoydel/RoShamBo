@@ -44,6 +44,7 @@ module.exports = ({ pool, withTransaction }) => {
         if (
           !participants.map(String).includes(String(userId)) ||
           game_state.gameRunning ||
+          game_state.abandoned ||
           game_state.round === 0
         )
           return null
@@ -62,6 +63,53 @@ module.exports = ({ pool, withTransaction }) => {
         )
 
         return { gameState }
+      }),
+    findActiveByUserId: async (userId) => {
+      const { rows } = await pool.query(
+        `SELECT id AS "_id", room_id AS "roomId",
+         participant_one_id, participant_two_id, game_state AS "gameState",
+         created_at AS "createdAt", updated_at AS "updatedAt"
+         FROM random_battles
+         WHERE (participant_one_id = $1 OR participant_two_id = $1)
+         AND COALESCE((game_state->>'abandoned')::boolean, false) = false
+         AND (
+           game_state->>'gameRunning' = 'true'
+           OR COALESCE((game_state->>'round')::integer, 0) = 0
+         )
+         ORDER BY updated_at DESC
+         LIMIT 1`,
+        [userId]
+      )
+      if (!rows[0]) return null
+      const row = rows[0]
+      return {
+        ...row,
+        participants: [row.participant_one_id, row.participant_two_id],
+      }
+    },
+    abandon: async (roomId, userId) =>
+      withTransaction(async (client) => {
+        const { rows } = await client.query(
+          'SELECT participant_one_id, participant_two_id, game_state FROM random_battles WHERE room_id = $1 FOR UPDATE',
+          [roomId]
+        )
+        if (!rows[0]) return null
+
+        const { participant_one_id, participant_two_id, game_state } = rows[0]
+        if (![participant_one_id, participant_two_id].map(String).includes(String(userId))) {
+          return null
+        }
+
+        if (game_state.abandoned || (!game_state.gameRunning && game_state.round !== 0)) {
+          return null
+        }
+
+        const nextState = { ...game_state, gameRunning: false, abandoned: true }
+        await client.query(
+          'UPDATE random_battles SET game_state = $2, updated_at = NOW() WHERE room_id = $1',
+          [roomId, JSON.stringify(nextState)]
+        )
+        return { gameState: nextState }
       }),
     findByRoomId: async (roomId) => {
       const { rows } = await pool.query(

@@ -60,13 +60,93 @@ const registerRandomBattleHandlers = ({ io, socket, API, socketState, weapons })
     }
   })
 
+  socket.on('randombattle-resume', async ({ peerId } = {}) => {
+    try {
+      if (!socket.userId || typeof peerId !== 'string' || !peerId.trim()) return
+
+      const battle = await API.randomBattle.findActiveByUserId(socket.userId)
+      if (!battle || !battle.participants.map(String).includes(String(socket.userId))) return
+
+      const roomId = battle.roomId
+      const [participantOne, participantTwo] = battle.participants.map(String)
+      const opponentId = String(socket.userId) === participantOne ? participantTwo : participantOne
+      const user = await API.user.findById(socket.userId)
+      const opponent = await API.user.findById(opponentId)
+      if (!user || !opponent) return
+
+      socket.join(roomId)
+      if (!socketState.randomPlayers) socketState.randomPlayers = {}
+      socketState.randomPlayers[String(socket.userId)] = {
+        socket,
+        socketId: socket.id,
+        peerId,
+        roomId,
+        name: user.name,
+      }
+
+      const opponentConnection = socketState.randomPlayers[opponentId]
+      if (!opponentConnection || opponentConnection.roomId !== roomId) {
+        io.to(socket.id).emit('randombattle-opponentinfo', {
+          rando: { userId: opponentId, name: opponent.name },
+          roomId,
+          waitingForOpponent: true,
+        })
+        return
+      }
+
+      opponentConnection.socket.join(roomId)
+      const firstConnection = socketState.randomPlayers[participantOne]
+      const secondConnection = socketState.randomPlayers[participantTwo]
+      if (!firstConnection || !secondConnection) return
+
+      io.to(firstConnection.socketId).emit('randombattle-userconnect', {
+        roomId,
+        resuming: true,
+        rando: {
+          userId: participantTwo,
+          peerId: secondConnection.peerId,
+          name: secondConnection.name,
+        },
+      })
+      io.to(secondConnection.socketId).emit('randombattle-opponentinfo', {
+        rando: {
+          userId: participantOne,
+          name: firstConnection.name,
+        },
+        roomId,
+        resuming: true,
+      })
+    } catch (err) {
+      console.error('randombattle-resume error:', err)
+    }
+  })
+
+  socket.on('randombattle-resume-connectioncomplete', async ({ roomId } = {}) => {
+    try {
+      if (typeof roomId !== 'string' || !socket.rooms.has(roomId)) return
+
+      const battle = await API.randomBattle.findByRoomId(roomId)
+      if (!battle || !battle.participants.map(String).includes(String(socket.userId))) return
+      if (!battle.gameState.gameRunning || battle.gameState.abandoned) return
+
+      io.to(roomId).emit('randombattle-game-resume', {
+        gameState: battle.gameState,
+      })
+    } catch (err) {
+      console.error('randombattle-resume-connectioncomplete error:', err)
+    }
+  })
+
   socket.on('randombattle-connectioncomplete', ({ roomId } = {}) => {
     if (typeof roomId !== 'string' || !socket.rooms.has(roomId)) return
 
     API.randomBattle
       .findByRoomId(roomId)
-      .then((battle) => {
+      .then(async (battle) => {
         if (!battle || !battle.participants.map(String).includes(String(socket.userId))) return
+
+        const started = await API.randomBattle.gameStart(roomId)
+        if (!started) return
 
         io.to(roomId).emit('randombattle-gamebegin')
       })
@@ -172,8 +252,14 @@ const registerRandomBattleHandlers = ({ io, socket, API, socketState, weapons })
       const battle = await API.randomBattle.findByRoomId(roomId)
       if (!battle || !battle.participants.map(String).includes(String(socket.userId))) return
 
+      const abandoned = await API.randomBattle.abandon(roomId, socket.userId)
+      if (!abandoned) return
+
       socket.to(roomId).emit('rando-left-the-building')
       socket.leave(roomId)
+      if (socketState.randomPlayers) {
+        delete socketState.randomPlayers[String(socket.userId)]
+      }
     } catch (err) {
       console.error('leave-randomroom error:', err)
     }

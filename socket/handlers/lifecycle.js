@@ -28,9 +28,8 @@ const registerLifecycleHandlers = ({ socket, API, users, socketState }) => {
 
       try {
         const battle = await API.randomBattle.findByRoomId(roomId)
-
         if (battle && battle.participants.map(String).includes(String(socket.userId))) {
-          socket.to(roomId).emit('rando-left-the-building')
+          socket.to(roomId).emit('rando-opponent-disconnected')
         }
       } catch (err) {
         console.error('disconnecting error:', err)
@@ -42,6 +41,12 @@ const registerLifecycleHandlers = ({ socket, API, users, socketState }) => {
     if (users[socket.userId] === socket.id) delete users[socket.userId]
 
     socketState.randomPool = socketState.randomPool.filter((entry) => entry.socketId !== socket.id)
+    if (socketState.randomPlayers) {
+      const connection = socketState.randomPlayers[String(socket.userId)]
+      if (connection && connection.socketId === socket.id) {
+        delete socketState.randomPlayers[String(socket.userId)]
+      }
+    }
   })
 }
 

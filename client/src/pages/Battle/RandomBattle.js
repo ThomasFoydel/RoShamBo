@@ -27,6 +27,12 @@ const RandomBattle = ({ props: { socketRef } }) => {
   const { token } = auth
   const { id, name } = user
   const myPeer = useRef()
+  const peerActiveRef = useRef(false)
+  const peerIdRef = useRef(null)
+  const joinWhenReadyRef = useRef(false)
+  const connectedPeerIdRef = useRef(null)
+  const roomIdRef = useRef(null)
+  const opponentIdRef = useRef(null)
   const myCamRef = useRef()
   const callState = useRef()
   const scrollRef = useRef()
@@ -39,6 +45,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
   const [count, setCount] = useState(null)
   const [roomId, setRoomId] = useState(null)
   const [inPool, setInPool] = useState(false)
+  const [waitingForOpponent, setWaitingForOpponent] = useState(false)
   const [messages, setMessages] = useState([])
   const [chatInput, setChatInput] = useState('')
   const [handPoseNet, setHandPoseNet] = useState(null)
@@ -46,8 +53,10 @@ const RandomBattle = ({ props: { socketRef } }) => {
   const [randoData, setRandoData] = useState(initRandoData)
   const [userMediaLoaded, setUserMediaLoaded] = useState(false)
   const [roundProcessing, setRoundProcessing] = useState(false)
+  const roundProcessingRef = useRef(false)
   const [friendshipExists, setFriendshipExists] = useState(true)
   const [inputFlowRunning, setInputFlowRunning] = useState(false)
+  const inputFlowRunningRef = useRef(false)
   const [icons, setIcons] = useState({ video: false, audio: false })
 
   const { toggleVideo: playStop, toggleAudio: toggleMute } = useBattleMediaControls({
@@ -62,22 +71,33 @@ const RandomBattle = ({ props: { socketRef } }) => {
   const [myHealth, setMyHealth] = useState(100)
   const [winner, setWinner] = useState(null)
 
-  function connectToNewUser(peerId, stream, roomId) {
+  function connectToNewUser(peerId, stream, roomId, resuming = false) {
+    if (!myPeer.current || (connectedPeerIdRef.current === peerId && callState.current)) return
+
     const call = myPeer.current.call(peerId, stream)
+    if (!call) return
+
+    connectedPeerIdRef.current = peerId
     callState.current = call
     let streamcount = 0
-    if (call) {
+    {
       call.on('stream', (userVideoStream) => {
         streamcount += 1
         if (streamcount > 1) return
         setRandoStream(userVideoStream)
-        socket.emit('randombattle-connectioncomplete', { roomId })
+        socket.emit(
+          resuming ? 'randombattle-resume-connectioncomplete' : 'randombattle-connectioncomplete',
+          { roomId }
+        )
       })
       call.on('close', () => {
         call.removeAllListeners()
         call.close()
-        randoVideoRef.current.close()
-        randoVideoRef.current.removeAllListeners()
+        if (callState.current === call) {
+          callState.current = null
+          connectedPeerIdRef.current = null
+          randoVideoRef.current = null
+        }
       })
 
       randoVideoRef.current = call
@@ -149,11 +169,42 @@ const RandomBattle = ({ props: { socketRef } }) => {
         socket.off('randombattle-pooljoined')
         socket.off('rando-left-the-building')
         socket.off('randombattle-gamebegin')
+        socket.off('randombattle-game-resume')
+        socket.off('rando-opponent-disconnected')
         socket.off('randombattle-message')
-        socket.emit('leave-randomroom', roomId)
+        socket.off('connect', handleSocketConnect)
       }
     }
   }, [])
+
+  const handleSocketConnect = () => {
+    if (peerIdRef.current) {
+      socket.emit('randombattle-resume', { peerId: peerIdRef.current })
+    }
+  }
+
+  const createPeer = () => {
+    if (peerActiveRef.current) return
+
+    myPeer.current = new Peer()
+    peerActiveRef.current = true
+    myPeer.current.on('open', (peerId) => {
+      peerIdRef.current = peerId
+      socket.emit('randombattle-resume', { peerId })
+
+      if (joinWhenReadyRef.current) {
+        joinWhenReadyRef.current = false
+        socket.emit('join-random-pool', { peerId })
+      }
+    })
+    myPeer.current.on('call', (call) => {
+      callState.current = call
+      call.answer(myStreamRef.current, { metadata: socket.id })
+      call.on('stream', (callStream) => {
+        setRandoStream(callStream)
+      })
+    })
+  }
 
   const handleUserMedia = (stream) => {
     myStreamRef.current = stream
@@ -163,34 +214,49 @@ const RandomBattle = ({ props: { socketRef } }) => {
     }
 
     loadHandPose().then(() => {
-      socket.on('randombattle-pooljoined', () => setInPool(true))
-      socket.on('randombattle-userconnect', ({ roomId, rando }) => {
+      socket.on('randombattle-pooljoined', () => {
+        setInPool(true)
+        setWaitingForOpponent(true)
+      })
+      socket.on('randombattle-userconnect', ({ roomId, rando, resuming = false }) => {
         const { userId, peerId, name } = rando
+        roomIdRef.current = roomId
+        opponentIdRef.current = userId
         setRoomId(roomId)
         setRandoData({ name, userId })
-        connectToNewUser(peerId, stream, roomId)
+        setWaitingForOpponent(false)
+        connectToNewUser(peerId, stream, roomId, resuming)
       })
 
-      socket.on('randombattle-opponentinfo', ({ rando, roomId }) => {
-        const { userId, name } = rando
-        setRandoData({ name, userId })
-        setRoomId(roomId)
-      })
+      socket.on(
+        'randombattle-opponentinfo',
+        ({ rando, roomId, resuming = false, waitingForOpponent = false }) => {
+          const { userId, name } = rando
+          roomIdRef.current = roomId
+          opponentIdRef.current = userId
+          setRandoData({ name, userId })
+          setRoomId(roomId)
+          setWaitingForOpponent(waitingForOpponent)
+          if (waitingForOpponent) setInPool(true)
+        }
+      )
 
       socket.on('randombattle-gamebegin', () => {
-        if (!inputFlowRunning) {
+        if (!inputFlowRunningRef.current) {
           setWinner(null)
           setRandoHealth(100)
           setMyHealth(100)
           setMyChoice(null)
           setRandoChoice(null)
+          inputFlowRunningRef.current = true
           setInputFlowRunning(true)
           setTimeout(getRoundInput, 2000)
         }
       })
 
       socket.on('randombattle-roundoutcome', async (outcome) => {
-        if (!roundProcessing) {
+        if (!roundProcessingRef.current) {
+          roundProcessingRef.current = true
           setRoundProcessing(true)
           const { tie, winner, loser, newState, gameOver, tieWeapon, ...roundChoices } = outcome
 
@@ -222,15 +288,52 @@ const RandomBattle = ({ props: { socketRef } }) => {
               if (winner === id) playSound(soundFx.win)
               else playSound(soundFx.lose)
               setWinner(winner)
-              setTimeout(() => setInputFlowRunning(false), 3000)
+              setTimeout(() => {
+                inputFlowRunningRef.current = false
+                setInputFlowRunning(false)
+                roundProcessingRef.current = false
+                setRoundProcessing(false)
+              }, 3000)
             }, 5000)
           } else {
             setTimeout(() => {
+              roundProcessingRef.current = false
               setRoundProcessing(false)
               getRoundInput()
             }, 5000)
           }
         }
+      })
+
+      socket.on('randombattle-game-resume', ({ gameState }) => {
+        if (!gameState || !gameState.gameRunning) return
+
+        const opponentId = opponentIdRef.current
+        if (!opponentId) return
+
+        const roundChoices = gameState.choices?.[gameState.round] || {}
+        setWinner(null)
+        setMyHealth(gameState[id] ?? 100)
+        setRandoHealth(gameState[opponentId] ?? 100)
+        setMyChoice(roundChoices[id] || null)
+        setRandoChoice(roundChoices[opponentId] || null)
+        setDisplaySelectMessage(false)
+        inputFlowRunningRef.current = true
+        setInputFlowRunning(true)
+        roundProcessingRef.current = false
+        setRoundProcessing(false)
+
+        if (!roundChoices[id]) {
+          setTimeout(() => getRoundInput(), 1000)
+        }
+      })
+
+      socket.on('rando-opponent-disconnected', () => {
+        setInPool(true)
+        setWaitingForOpponent(true)
+        setRandoStream(null)
+        setCount(null)
+        setDisplaySelectMessage(false)
       })
 
       socket.on('randombattle-message', (message) =>
@@ -239,25 +342,23 @@ const RandomBattle = ({ props: { socketRef } }) => {
 
       socket.on('rando-left-the-building', () => {
         setInPool(false)
+        setWaitingForOpponent(false)
         resetState()
       })
 
+      socket.on('connect', handleSocketConnect)
       setUserMediaLoaded(true)
+      createPeer()
     })
   }
 
   const handleReady = () => {
-    myPeer.current = new Peer()
-    myPeer.current.on('open', (peerId) => {
-      socket.emit('join-random-pool', { peerId })
-    })
-    myPeer.current.on('call', function (call) {
-      callState.current = call
-      call.answer(myStreamRef.current, { metadata: socket.id })
-      call.on('stream', function (callStream) {
-        setRandoStream(callStream)
-      })
-    })
+    if (peerIdRef.current) {
+      socket.emit('join-random-pool', { peerId: peerIdRef.current })
+    } else {
+      joinWhenReadyRef.current = true
+      createPeer()
+    }
   }
 
   const handleSubmit = (e) => {
@@ -314,8 +415,12 @@ const RandomBattle = ({ props: { socketRef } }) => {
 
   const resetState = () => {
     setCount(null)
+    setWaitingForOpponent(false)
     setWinner(null)
     setRoomId(null)
+    roomIdRef.current = null
+    opponentIdRef.current = null
+    connectedPeerIdRef.current = null
     setMessages([])
     setChatInput('')
     setMyHealth(100)
@@ -323,8 +428,10 @@ const RandomBattle = ({ props: { socketRef } }) => {
     setRandoHealth(100)
     setRandoStream(null)
     setRandoChoice(null)
+    roundProcessingRef.current = false
     setRoundProcessing(false)
     setFriendshipExists(true)
+    inputFlowRunningRef.current = false
     setInputFlowRunning(false)
     randoVideoRef.current = null
     setRandoData(initRandoData)
@@ -336,6 +443,11 @@ const RandomBattle = ({ props: { socketRef } }) => {
       randoVideoRef.current.removeAllListeners()
     }
     myPeer.current.destroy()
+    peerActiveRef.current = false
+    peerIdRef.current = null
+    connectedPeerIdRef.current = null
+    callState.current = null
+    joinWhenReadyRef.current = true
     socket.emit('leave-randomroom', roomId)
     resetState()
     handleReady()
@@ -394,7 +506,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
                         </button>
                       )}
 
-                      {inPool && !randoData?.userId && (
+                      {inPool && waitingForOpponent && (
                         <Typography>Waiting for opponent...</Typography>
                       )}
                     </>
