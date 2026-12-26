@@ -172,4 +172,27 @@ describe('FriendRequests', () => {
     expect(screen.getByText('Player 7')).toBeTruthy()
     expect(screen.queryByText('Player 1')).toBeNull()
   })
+
+  test('resets to the first page when the request count changes', () => {
+    const updateState = jest.fn()
+    const state = { auth: { token: 'test-token' }, friendRequests: makeRequests(7) }
+    const { rerender } = render(
+      <CTX.Provider value={[state, updateState]}>
+        <FriendRequests />
+      </CTX.Provider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }))
+    expect(screen.getByText('Player 6')).toBeTruthy()
+
+    state.friendRequests = makeRequests(6)
+    rerender(
+      <CTX.Provider value={[state, updateState]}>
+        <FriendRequests />
+      </CTX.Provider>
+    )
+
+    expect(screen.getByText('Player 1')).toBeTruthy()
+    expect(screen.queryByText('Player 6')).toBeNull()
+  })
 })

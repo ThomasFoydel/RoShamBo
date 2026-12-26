@@ -87,4 +87,27 @@ describe('MessageNotifications', () => {
     callback(message)
     expect(toast.info).not.toHaveBeenCalled()
   })
+  test('displays short messages without truncation', () => {
+    const { socket } = renderNotifications()
+    socket.on.mock.calls[0][1]({
+      ...message,
+      content: 'Short message',
+    })
+
+    expect(toast.info.mock.calls[0][0].props.children.props.children[1]).toBe('Short message')
+  })
+
+  test('does not subscribe or unsubscribe when the socket is unavailable', () => {
+    const socketRef = { current: null }
+    const { unmount } = render(
+      <Store>
+        <MemoryRouter>
+          <MessageNotifications socketRef={socketRef} socketLoaded />
+        </MemoryRouter>
+      </Store>
+    )
+
+    unmount()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
 })
