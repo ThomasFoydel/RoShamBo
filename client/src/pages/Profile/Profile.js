@@ -305,7 +305,7 @@ const Profile = () => {
           : current
       )
     }
-  }, [incomingFriendRequest, id])
+  }, [incomingFriendRequest, id, fetchComplete])
 
   useEffect(() => {
     if (lastDeletedFriendshipId && String(friendship?._id) === String(lastDeletedFriendshipId)) {

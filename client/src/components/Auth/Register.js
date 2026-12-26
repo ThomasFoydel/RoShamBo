@@ -111,7 +111,7 @@ const Register = ({ props: { handleAuth, setAuthPage, formState, setFormState, c
 
         <Typography>
           Already have an account?{' '}
-          <button className={classes.switch} onClick={() => setAuthPage('login')}>
+          <button type="button" className={classes.switch} onClick={() => setAuthPage('login')}>
             Sign In
           </button>
         </Typography>
