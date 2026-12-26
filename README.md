@@ -1,68 +1,167 @@
-<h1 align='center'>RoShamBo TensorFlow</h1>
-<h2 align='center'>Video-Chat Rock Paper Scissors</h2>
-<p align='center'><a href='https://roshambo.xyz'>live now at roshambo.xyz</a></p>
+# RoShamBo
 
-<a href='https://roshambo.xyz'>
-<p align='center'><img src='assets/images/screenshot.png' alt='screenshot of the homepage of the application'/><p>
-</a>
+RoShamBo is a real-time multiplayer rock-paper-scissors game featuring five weapons, webcam gesture recognition, video chat, and social features.
 
-<hr/>
-<h2 align='center'>Table of Contents</2>
-<p align='center'><a href='#description'>Description</a></p>
-<p align='center'><a href='#installation'>Installation</a></p>
-<p align='center'><a href='#usage'>Usage</a></p>
-<p align='center'><a href='#license'>License</a></p>
-<p align='center'><a href='#questions'>Questions</a></p>
-<hr/>
-
-<h2>Description</h2>
-<p>
-Built with React, Express, PostgreSQL, Neon Object Storage, TensorFlow, WebRTC, Socket.IO, and Material UI. Users can battle a computer, friends, or random users in a rock paper scissors fight to the death, using their webcams and hand gestures to select weapons. The Fingerpose package, built on top of tensor-flow's <a href='https://github.com/tensorflow/tfjs-models/tree/master/handpose'>Handpose model</a>, is used to determine the user's hand gesture based on snapshots from their webcam stream. Authentication is JWT based and the front-end state management relies on React's context API.  
+<p align="center">
+  <img src="assets/images/screenshot.png" alt="RoShamBo home page" />
 </p>
-<p>While researching tensor-flow I came across a crazy cool <a href='https://www.youtube.com/watch?v=WajtPtLAg-o'>video</a> / <a href='https://github.com/nicknochnack/CustomGestureRecognition'>demo</a> by Nicholas Renotte which detects hand poses and draws a canvas animation over the user's webcam. Inspired by Renotte's project, and using the same technique to detect gestures, I built some of my own handposes, and a social media/video-chat/websocket game based around using this as the player's controller.</p>
-<p>This is just a game, and currently there are limitations to the handpose model (detects only one hand), but the possible future use of machine learning and hand gestures for user interface controls (and maybe even things like sign language detection) is extremely exciting.</p>
-<hr/>
 
-<h2>Installation</h2>
-<p>Download the repo and run<p>
+## Features
 
-    npm run install-all
+- **Battle modes:** play against the computer, match with a random player, or challenge a friend.
+- **Five weapons:** rock, paper, scissors, bird, and tree.
+- **Gesture recognition:** use webcam hand gestures to choose a weapon.
+- **Real-time multiplayer:** Socket.IO powers matchmaking, game events, and chat.
+- **Video battles:** PeerJS and WebRTC provide peer-to-peer video.
+- **Social features:** profiles, experience points, friend requests, private messages, notifications, and a discussion forum.
 
-<p>Create a .env file in the project root with the following variables:</p>
-<ul>
-<li><code>DATABASE_URL</code>: Neon PostgreSQL connection string</li>
-<li><code>SECRET</code>: A long, random string used for JWT signing</li>
-<li><code>CLIENT_URL</code>: Frontend URL, such as http://localhost:3000</li>
-<li><code>AWS_ENDPOINT_URL_S3</code>: Neon Object Storage S3 endpoint</li>
-<li><code>AWS_ACCESS_KEY_ID</code>: Neon Object Storage access key</li>
-<li><code>AWS_SECRET_ACCESS_KEY</code>: Neon Object Storage secret key</li>
-<li><code>AWS_REGION</code>: Neon Object Storage region</li>
-</ul>
-<p>Create a bucket named <code>roshambo</code> in Neon Object Storage. The application uses it for uploaded profile images.</p>
-<p>To run the project locally use the command<p>
+### Weapon rules
 
-    npm run dev
+- Rock beats scissors and bird.
+- Paper beats rock and tree.
+- Scissors beats paper and bird.
+- Tree beats scissors and rock.
+- Bird beats tree and paper.
 
-<p>This will start the server at <a href='http://localhost:8000'>localhost:8000</a></p>
-<p>And the user interface at <a href='http://localhost:3000'>localhost:3000</a></p>
-<hr/>
-<h2>Usage</h2>
-<p>Users can select weapons using their hand gesture once the game begins and a round has started</p>
-<p align='center'><img src='assets/images/screenshot2.png' alt='a player selecting a weapon using hand gesture' /></p>
-<p>Once both players have selected their weapon choices and the data is sent to the server, the round outcome is sent back to the users and their health bars are updated, sound effects are triggered, and then the next round begins.</p>
-<p align='center'><img src='assets/images/screenshot3.png' alt='two players during a round outcome' /></p>
+<p align="center">
+  <img src="assets/images/weaponsystem.png" alt="The five-weapon battle system" />
+</p>
 
-<p>Rock beats scissors and bird. Paper beats rock and tree. Scissors beats paper and bird. Tree beats scissors and rock. Bird beats tree and paper.</p>
-<p align='center'><img src='assets/images/weaponsystem.png' alt='weapon symbols with arrows denoting victories' /></p>
+<p align="center">
+  <img src="assets/images/instructions.gif" alt="Hand gestures used to select each weapon" />
+</p>
 
-<p align='center'><img src='assets/images/instructions.gif' alt='five hand gestures, rock is a raised fist, paper is a raised open hand, scissors is like a peace sign with the index and middle fingers, tree is a thumbs down, bird is a raised fist with the pinky finger extended as if to drink tea like a fancy person' /></p>
-<hr/>
+## Technology
 
-<h2>License</h2>
-<p><img src='https://img.shields.io/badge/license-MIT-half' alt='license'></img>
-<hr/>
-<h2>Questions</h2>
-<p>Any questions on this or other projects can be directed to thomasjfoydel@gmail.com </p>
-<hr/>
-<h2>More Of My Projects</h2>
-<p>Thanks for checking this out! Find more of my work on <a href='https://github.com/thomasfoydel'>my GitHub</a></p>
+- **Frontend:** React 18, Material UI, React Router, Axios
+- **Backend:** Node.js, Express, Socket.IO
+- **Database:** PostgreSQL
+- **Object storage:** AWS SDK for S3-compatible storage
+- **Authentication:** JSON Web Tokens and bcrypt
+- **Video and gesture recognition:** PeerJS, WebRTC, TensorFlow.js Handpose, and Fingerpose
+
+## Getting started
+
+### Requirements
+
+- Node.js 22 or later
+- npm
+- PostgreSQL
+- An S3-compatible object storage service for profile images
+
+### Installation
+
+Clone the repository and install dependencies:
+
+```bash
+git clone https://github.com/ThomasFoydel/RoShamBo.git
+cd RoShamBo
+npm install
+npm install --prefix client
+```
+
+### Environment configuration
+
+Create a `.env` file in the project root:
+
+```dotenv
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/DATABASE
+SECRET=replace-with-a-long-random-secret
+CLIENT_URL=http://localhost:3000
+
+AWS_ENDPOINT_URL_S3=https://your-s3-compatible-endpoint
+AWS_REGION=your-region
+AWS_ACCESS_KEY_ID=your-access-key
+AWS_SECRET_ACCESS_KEY=your-secret-key
+
+PORT=8000
+NODE_ENV=development
+```
+
+- `DATABASE_URL`: PostgreSQL connection string.
+- `SECRET`: secret used to sign and verify authentication tokens.
+- `CLIENT_URL`: frontend origin allowed by the backend CORS configuration.
+- `AWS_ENDPOINT_URL_S3`: S3-compatible storage endpoint.
+- `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`: storage credentials and region.
+- `PORT`: backend port; defaults to `8000`.
+- `NODE_ENV`: runtime environment.
+
+Create an S3-compatible bucket named `roshambo`; this bucket name is configured in `storage/index.js`.
+
+To override the frontend API URL, set `REACT_APP_API_URL` in the frontend environment, such as `client/.env.local`. The development default is `http://127.0.0.1:8000`; production uses the same origin by default.
+
+### Database setup
+
+Apply the schema to your PostgreSQL database:
+
+```bash
+psql "$DATABASE_URL" -f db/schema.sql
+```
+
+This creates the tables and indexes for users, posts, comments, friendships, messages, and random battles.
+
+### Run locally
+
+Start the backend and frontend together:
+
+```bash
+npm run dev
+```
+
+The backend listens on port `8000` and the React development server on port `3000`.
+
+To run the processes separately, use `npm start` for the backend and `npm run client` for the frontend.
+
+## Tests and quality checks
+
+```bash
+npm test
+```
+
+Run backend tests only:
+
+```bash
+npm run test:backend
+```
+
+Run frontend tests only:
+
+```bash
+npm --prefix client test -- --watchAll=false --runInBand
+```
+
+Create a production frontend build:
+
+```bash
+npm --prefix client run build
+```
+
+Check formatting:
+
+```bash
+npm run format:check
+```
+
+## Project structure
+
+```text
+.
+├── client/                 # React frontend
+│   └── src/
+│       ├── components/     # Shared UI components
+│       ├── context/        # Application state
+│       ├── customHooks/    # Shared React hooks
+│       ├── pages/          # Application pages and page components
+│       └── utils/          # Frontend utilities
+├── db/
+│   ├── API/                # PostgreSQL data-access modules
+│   ├── index.js            # PostgreSQL connection pool
+│   └── schema.sql          # Database schema
+├── middleware/             # Express middleware
+├── routes/                 # HTTP API routes
+├── socket/
+│   └── handlers/           # Socket.IO event handlers
+├── storage/                # S3-compatible image storage
+├── test/                   # Backend tests
+└── index.js                # Backend entry point
+```
