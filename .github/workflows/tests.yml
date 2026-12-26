@@ -32,3 +32,24 @@ jobs:
 
       - name: Run frontend tests
         run: npm test --prefix client -- --watchAll=false --runInBand
+
+  backend-tests:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Run backend tests
+        run: npm run test:backend
