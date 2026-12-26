@@ -105,11 +105,27 @@ describe('NavBar', () => {
     )
   })
 
-  test('renders the logo as a home link', () => {
+  test('closes the mobile drawer when its backdrop is clicked', async () => {
+    const { container } = renderNavBar({ mobile: true })
+
+    fireEvent.click(container.querySelector('.MuiIconButton-root'))
+    expect(screen.getByText('Sign In')).toBeTruthy()
+
+    fireEvent.click(document.body.querySelector('.MuiBackdrop-root'))
+    await waitFor(() =>
+      expect(document.body.querySelector('.MuiDrawer-root').getAttribute('aria-hidden')).toBe(
+        'true'
+      )
+    )
+  })
+
+  test('renders the logo as a home link and resets the active tab', () => {
     renderNavBar({ isLoggedIn: true, path: '/messages' })
 
     const logo = screen.getByAltText('three hands logo')
     expect(logo.closest('a').getAttribute('href')).toBe('/')
+    fireEvent.click(logo.closest('a'))
+    expect(screen.getByRole('tab', { name: 'Home' }).getAttribute('aria-selected')).toBe('true')
   })
 
   test('shows authenticated mobile routes and dispatches logout', () => {
