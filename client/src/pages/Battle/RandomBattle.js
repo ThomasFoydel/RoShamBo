@@ -8,6 +8,7 @@ import axios from 'axios'
 import { CTX } from 'context/Store'
 import useClasses from 'customHooks/useClasses'
 import useBattleMediaControls from 'customHooks/useBattleMediaControls'
+import useAutoScroll from 'customHooks/useAutoScroll'
 import Peer from 'peerjs'
 import React, { useContext, useEffect, useRef, useState } from 'react'
 import { toast } from 'react-toastify'
@@ -374,19 +375,7 @@ const RandomBattle = ({ props: { socketRef } }) => {
 
   const handleChatInput = ({ target }) => setChatInput(target.value)
 
-  function scrollToBottom() {
-    const ulElement = scrollRef.current
-    const lastMessage = scrollRef.current.querySelector('li:last-child')
-    if (!ulElement || !lastMessage) return
-    const messageRect = lastMessage.getBoundingClientRect()
-    const ulRect = ulElement.getBoundingClientRect()
-    const scrollTop = messageRect.top - ulRect.top + ulElement.scrollTop
-    ulElement.scrollTop = scrollTop
-  }
-
-  useEffect(() => {
-    if (messages && scrollRef.current) scrollToBottom()
-  }, [messages])
+  useAutoScroll(scrollRef, messages)
 
   const playAgain = () => {
     setWinner(null)
