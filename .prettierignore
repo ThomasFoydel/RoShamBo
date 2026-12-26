@@ -3,3 +3,6 @@
 
 # React production build
 client/build/
+
+# Generated test coverage reports
+client/coverage/

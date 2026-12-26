@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "test": "npm --prefix client test -- --watchAll=false --runInBand"
+    "test": "npm run test:backend && npm --prefix client test -- --watchAll=false --runInBand",
+    "test:backend": "node --test test/*.test.js"
   },
   "engines": {
     "node": "22.x"
